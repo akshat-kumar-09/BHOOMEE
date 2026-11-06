@@ -38,7 +38,7 @@ export default function PipelineCardLite({ pipe, cityId, completed, toggleStep }
                       </svg>
                     )}
                   </button>
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, flexWrap: "wrap" }}>
                       <span style={{ fontSize: 13.5, fontWeight: 600, color: "#1A1A14", textDecoration: done ? "line-through" : "none" }}>{step.action}</span>
                       <span style={{ fontSize: 10.5, color: "#8A8678", background: "#F2F0E8", padding: "2px 7px", borderRadius: 20 }}>{step.time}</span>

@@ -32,7 +32,7 @@ export default function AskJane({ city, scope = "local" }) {
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
           placeholder={placeholder}
-          style={{ flex: 1, border: "none", outline: "none", fontSize: 14, padding: "8px 12px", background: "transparent", color: "#1A1A14", fontFamily: "inherit", fontWeight: 400 }}
+          style={{ flex: 1, minWidth: 0, border: "none", outline: "none", fontSize: 14, padding: "8px 12px", background: "transparent", color: "#1A1A14", fontFamily: "inherit", fontWeight: 400 }}
         />
         <button
           onClick={submit}

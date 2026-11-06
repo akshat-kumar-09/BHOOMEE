@@ -214,6 +214,8 @@ function ActionCoach({ step, color, onClose }) {
     if (!el) return;
     el.style.height = "auto";
     el.style.height = Math.min(el.scrollHeight, 112) + "px";
+    // Only show a scroll track once the text is past the 5-line cap.
+    el.style.overflowY = el.scrollHeight > 112 ? "auto" : "hidden";
   }, [input]);
 
   // Hide the tab bar + lock scroll for the life of this sheet. On iPad
@@ -293,6 +295,12 @@ function ActionCoach({ step, color, onClose }) {
           top: "max(8px, env(safe-area-inset-top, 0px))",
           display: "grid",
           gridTemplateRows: "auto minmax(0, 1fr) auto",
+          // One column that can never grow past the sheet. Without this the
+          // implicit `auto` column sizes to the step title's one-line width
+          // (white-space: nowrap), so on a phone the sheet's content ran ~2×
+          // wider than the screen and iOS slid it sideways when the composer
+          // took focus — text clipped on both edges.
+          gridTemplateColumns: "minmax(0, 1fr)",
           background: "#EFEAE0",
           borderRadius: "18px 18px 0 0",
           border: "1px solid #ECEAE1",

@@ -16,7 +16,18 @@ function Shell() {
 
   return (
     <div style={{ minHeight: "100vh" }}>
-      <div style={{ maxWidth: 680, margin: "0 auto", padding: "1.5rem 1.25rem", paddingBottom: 96 }}>
+      {/* Side padding grows into the notch area in landscape; bottom padding
+          clears the fixed tab bar plus the home-indicator strip. */}
+      <div
+        style={{
+          maxWidth: 680,
+          margin: "0 auto",
+          paddingTop: "calc(1.5rem + env(safe-area-inset-top, 0px))",
+          paddingRight: "max(1.25rem, env(safe-area-inset-right, 0px))",
+          paddingBottom: "calc(var(--tabbar-h) + 20px + env(safe-area-inset-bottom, 0px))",
+          paddingLeft: "max(1.25rem, env(safe-area-inset-left, 0px))",
+        }}
+      >
         {/* Home / Global / You remount on switch for the 250ms cross-fade.
             Playground stays mounted (display toggle) to preserve the
             conversation and draft as the user tabs away and back. */}

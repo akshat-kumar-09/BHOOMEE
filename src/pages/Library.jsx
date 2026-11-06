@@ -9,6 +9,13 @@ const TYPE_LABEL = {
   article: "Article",
 };
 
+const TYPE_PLURAL = {
+  documentary: "Documentaries",
+  essay: "Essays",
+  video: "Videos",
+  article: "Articles",
+};
+
 const TYPE_ICON = {
   documentary: "▶",
   essay: "✎",
@@ -24,10 +31,10 @@ export default function Library() {
     <div className="bhumi-page">
       <BrandHeader subtitle="What's actually going on, from the people who did the work" />
 
-      <div style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 20, paddingBottom: 2 }}>
+      <div className="bhumi-no-scrollbar" style={{ display: "flex", gap: 6, overflowX: "auto", WebkitOverflowScrolling: "touch", marginBottom: 20, paddingBottom: 2 }}>
         <FilterChip label="All" active={filter === "all"} onClick={() => setFilter("all")} />
         {LIBRARY_TYPES.map((t) => (
-          <FilterChip key={t} label={TYPE_LABEL[t] + "s"} active={filter === t} onClick={() => setFilter(t)} />
+          <FilterChip key={t} label={TYPE_PLURAL[t] || TYPE_LABEL[t] + "s"} active={filter === t} onClick={() => setFilter(t)} />
         ))}
       </div>
 

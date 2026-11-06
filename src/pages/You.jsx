@@ -128,7 +128,7 @@ function TeamSection({ team }) {
           onBlur={() => team.setName(draft)}
           onKeyDown={(e) => e.key === "Enter" && team.setName(draft)}
           placeholder="e.g. Arjun"
-          style={{ flex: 1, border: "1px solid #ECEAE1", borderRadius: 10, padding: "10px 12px", fontSize: 14, color: "#1A1A14", fontFamily: "inherit", outline: "none", background: "#FAFAF4" }}
+          style={{ flex: 1, minWidth: 0, border: "1px solid #ECEAE1", borderRadius: 10, padding: "10px 12px", fontSize: 14, color: "#1A1A14", fontFamily: "inherit", outline: "none", background: "#FAFAF4" }}
         />
         <button onClick={() => team.setName(draft)} style={{ padding: "0 16px", border: "none", borderRadius: 10, background: "#2D6B22", color: "white", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
           Save

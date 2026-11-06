@@ -54,6 +54,10 @@
   --t-fast: 200ms;
   --t-base: 280ms;
   --t-slow: 400ms;
+
+  /* Height of the bottom tab bar above the home-indicator inset. Anything
+     pinned above the bar (page padding, Playground's composer) uses this. */
+  --tabbar-h: 76px;
 }
 
 * {
@@ -63,6 +67,14 @@
 html, body {
   margin: 0;
   padding: 0;
+}
+
+html {
+  /* Rubber-band overscroll on iOS shows this, not white. */
+  background: var(--bg);
+  /* Stop iOS inflating text in landscape. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -75,6 +87,9 @@ body {
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* A long URL, room code or city name wraps instead of pushing the page
+     wider than a 320px iPhone SE screen. */
+  overflow-wrap: break-word;
 }
 
 .bhumi-display {

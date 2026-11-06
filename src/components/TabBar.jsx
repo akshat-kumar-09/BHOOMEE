@@ -35,7 +35,10 @@ export default function TabBar({ page, onChange }) {
           WebkitBackdropFilter: "blur(16px)",
           boxShadow: "0 -4px 16px -8px rgba(28,23,16,0.15)",
           display: "flex",
-          padding: "8px 8px calc(8px + env(safe-area-inset-bottom, 0px))",
+          paddingTop: 8,
+          paddingRight: "max(8px, env(safe-area-inset-right, 0px))",
+          paddingBottom: "calc(8px + env(safe-area-inset-bottom, 0px))",
+          paddingLeft: "max(8px, env(safe-area-inset-left, 0px))",
         }}
       >
         {TABS.map((tab) => {

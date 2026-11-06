@@ -99,7 +99,7 @@ export default function Playground({ city, onBack, onSaved }) {
         <button onClick={onBack} style={{ background: "transparent", border: "none", cursor: "pointer", padding: 4, display: "flex", alignItems: "center", color: "#5A5848" }} aria-label="Back to Local">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 19, fontWeight: 700, color: "#1A1A14", lineHeight: 1.1, letterSpacing: "-0.01em" }}>Playground</div>
           <div style={{ fontSize: 12, color: "#9A968A", marginTop: 2 }}>Brainstorm with Jane. Build something real.</div>
         </div>
@@ -142,7 +142,7 @@ export default function Playground({ city, onBack, onSaved }) {
       </div>
 
       {/* Sticky footer — save tray + composer, lifted above the tab bar */}
-      <div style={{ position: "sticky", bottom: "calc(62px + env(safe-area-inset-bottom, 0px))", background: "#FAF8F2", paddingTop: 10 }}>
+      <div style={{ position: "sticky", bottom: "calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px))", background: "#FAF8F2", paddingTop: 10, paddingBottom: 8 }}>
         {canSave && (
           <div className="bhumi-rise" style={{ marginBottom: 10 }}>
             {savedNote ? (
@@ -165,7 +165,7 @@ export default function Playground({ city, onBack, onSaved }) {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
             placeholder="Tell Jane what you noticed…"
-            style={{ flex: 1, border: "none", outline: "none", fontSize: 14, padding: "8px 12px", background: "transparent", color: "#1A1A14", fontFamily: "inherit" }}
+            style={{ flex: 1, minWidth: 0, border: "none", outline: "none", fontSize: 14, padding: "8px 12px", background: "transparent", color: "#1A1A14", fontFamily: "inherit" }}
           />
           <button
             onClick={() => send()}
@@ -275,7 +275,7 @@ function DraftCard({ draft, setDraft, completed, toggleStep, cityKeyId }) {
                 <button onClick={() => toggleStep(key)} style={{ width: 22, height: 22, borderRadius: 6, flexShrink: 0, marginTop: 1, padding: 0, border: done ? "none" : "1.5px solid #D6D2C8", cursor: "pointer", background: done ? draft.color : "transparent", display: "flex", alignItems: "center", justifyContent: "center" }}>
                   {done && <svg className="bhumi-grow" width="12" height="12" viewBox="0 0 14 14"><path d="M3 7l3 3 5-5.5" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                 </button>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 3, flexWrap: "wrap" }}>
                     <span style={{ fontSize: 13.5, fontWeight: 600, color: "#1A1A14", textDecoration: done ? "line-through" : "none" }}>{step.action}</span>
                     <span style={{ fontSize: 10.5, color: "#8A8678", background: "#F2F0E8", padding: "2px 7px", borderRadius: 20 }}>{step.time}</span>
