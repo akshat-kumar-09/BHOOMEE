@@ -4,13 +4,17 @@
    called straight from the browser:
      - navigator.geolocation      → precise coords
      - BigDataCloud reverse-geocode-client → place name + country
-     - Open-Meteo forecast (current) → live weather + wind
-     - Open-Meteo elevation        → upland vs lowland
-     - Overpass API (OSM)          → nearest real water feature
+     - Open-Meteo forecast         → live weather, wind, sunrise/sunset
+     - Open-Meteo air quality      → a real European AQI reading
+     - Open-Meteo elevation        → upland vs lowland, and where the
+                                     sea is (open sea reads exactly 0 m)
+     - Overpass API (OSM)          → named rivers/burns/lakes, when the
+                                     public servers are up (often not)
    Every network call fails soft: if it's down or slow, the pack
    still generates from whatever we do have (coords + date always
    give real season/daylight — the rest gracefully falls back to
-   the engine's place-blind defaults).
+   the engine's place-blind defaults). Nothing downstream may claim
+   a reading we failed to fetch: unknown is null, not a guess.
 ═══════════════════════════════════════════════════════════════════ */
 
 // ISO 3166-1 alpha-2 codes for Europe (geographic, incl. UK/CH/NO/IS etc).
@@ -93,34 +97,90 @@ const WEATHER_CODE_TEXT = {
   95: "thunderstorm", 96: "thunderstorm with hail", 99: "severe thunderstorm with hail",
 };
 
-function phaseFromHour(hour, { longDays, wetNow }) {
-  if (hour >= 5 && hour < 7) return "early morning";
-  if (hour >= 7 && hour < 11) return wetNow ? "bright wet morning" : "bright morning";
-  if (hour >= 11 && hour < 14) return "hard midday";
-  if (hour >= 14 && hour < 17) return "warm afternoon";
-  if (hour >= 17 && hour < 20) return longDays ? "long low evening" : "low evening";
-  if (hour >= 20 && hour < 22) return "dusk";
-  return "night";
+// Light phase from the real sun, not the clock. At 56°N in November the
+// sun sets before 16:00, so "warm afternoon" at 16:30 would be a lie —
+// and "is it dark?" is a safety gate for water-edge missions.
+// Times are Open-Meteo local ISO strings ("2026-11-26T15:34"); all three
+// are parsed the same way, so comparing them is safe in any device zone.
+export function lightFromSun(nowIso, sunriseIso, sunsetIso, { wetNow = false } = {}) {
+  const now = Date.parse(nowIso);
+  const rise = Date.parse(sunriseIso);
+  const set = Date.parse(sunsetIso);
+  if ([now, rise, set].some(Number.isNaN)) return { phase: null, isDark: null };
+  const min = 60000;
+  const isDark = now < rise - 30 * min || now > set + 40 * min; // ~civil twilight
+  const hour = new Date(now).getHours();
+  let phase;
+  if (now < rise - 30 * min || now > set + 40 * min) phase = "night";
+  else if (now < rise + 90 * min) phase = "early morning";
+  else if (now > set) phase = "dusk";
+  else if (now > set - 90 * min) phase = "low evening";
+  else if (hour < 11) phase = wetNow ? "wet morning" : "morning";
+  else if (hour < 14) phase = "midday";
+  else phase = "afternoon";
+  return { phase, isDark };
 }
 
 export async function fetchWeather(lat, lon) {
   try {
     const d = await fetchJSON(
       `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-        `&current=temperature_2m,wind_speed_10m,wind_direction_10m,weather_code&timezone=auto`
+        `&current=temperature_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code` +
+        `&daily=sunrise,sunset&forecast_days=1` +
+        `&hourly=precipitation&past_hours=24&forecast_hours=1&timezone=auto`
     );
     const code = d?.current?.weather_code;
     const weatherText = WEATHER_CODE_TEXT[code] || "clear";
-    const localHour = new Date(d.current.time).getHours();
+    const wetNow = /rain|drizzle|snow|fog|storm|thunder/i.test(weatherText);
     const dir = compassOf(d?.current?.wind_direction_10m);
+    const today = 0;
+    const light = lightFromSun(d?.current?.time, d?.daily?.sunrise?.[today], d?.daily?.sunset?.[today], { wetNow });
+    // 24 past hours + the current one; drop the current (still filling).
+    const rain = d?.hourly?.precipitation?.slice(0, 24);
     return {
       weatherText,
-      localHour,
+      localHour: new Date(d.current.time).getHours(),
       windPattern: dir ? `moving in off the ${dir}` : null,
-      airReadingPlain: /fog|smoke|overcast/.test(weatherText) ? "a little heavy today" : "clear enough to breathe easy",
+      gustKmh: d?.current?.wind_gusts_10m ?? null,
+      phase: light.phase,
+      isDark: light.isDark,
+      sunrise: d?.daily?.sunrise?.[today] ?? null,
+      sunset: d?.daily?.sunset?.[today] ?? null,
+      rainLast24hMm: Array.isArray(rain) ? rain.reduce((a, b) => a + (b || 0), 0) : null,
     };
   } catch {
-    return { weatherText: "clear", localHour: new Date().getHours(), windPattern: null, airReadingPlain: "clear enough to breathe easy" };
+    return { weatherText: null, localHour: new Date().getHours(), windPattern: null, gustKmh: null, phase: null, isDark: null, sunrise: null, sunset: null, rainLast24hMm: null };
+  }
+}
+
+// European AQI bands, as Open-Meteo documents them.
+const AQI_BANDS = [
+  [20, "good"], [40, "fair"], [60, "moderate"], [80, "poor"], [100, "very poor"], [Infinity, "extremely poor"],
+];
+
+export function aqiBand(aqi) {
+  if (aqi == null || Number.isNaN(aqi)) return null;
+  return AQI_BANDS.find(([max]) => aqi <= max)[1];
+}
+
+// A real air reading or null. Replaces the old guess that turned
+// "overcast" into "the air is a little heavy today".
+export async function fetchAirQuality(lat, lon) {
+  try {
+    const d = await fetchJSON(
+      `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}` +
+        `&current=european_aqi,pm2_5,pm10&timezone=auto`
+    );
+    const aqi = d?.current?.european_aqi;
+    if (aqi == null) return null;
+    return {
+      aqi: Math.round(aqi),
+      band: aqiBand(aqi),
+      pm2_5: d.current.pm2_5 ?? null,
+      pm10: d.current.pm10 ?? null,
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -133,7 +193,7 @@ export async function fetchElevation(lat, lon) {
   }
 }
 
-function haversineMeters(lat1, lon1, lat2, lon2) {
+export function haversineMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000;
   const toRad = (x) => (x * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -144,67 +204,227 @@ function haversineMeters(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-// Nearest real water feature from OpenStreetMap, within 3km. Fails soft to
-// "none found" — the engine already has a true-everywhere fallback line for
-// that ("even the rain in the gutter is her, passing through").
-export async function fetchNearestWater(lat, lon) {
-  const query = `[out:json][timeout:8];(
-    way["natural"="coastline"](around:3000,${lat},${lon});
-    way["natural"="water"](around:3000,${lat},${lon});
-    way["waterway"~"river|stream|canal"](around:3000,${lat},${lon});
-  );out center tags 12;`;
+// ─── Sea, from the elevation model ────────────────────────────────
+// Open-Meteo's elevation API (Copernicus GLO-90) reports open sea as
+// exactly 0 m. Sampling rings around the user finds the sea, how far
+// it is and which way, in one fast call — without Overpass, whose
+// public servers were returning 502/504/timeouts when this was written.
+// Measured: Arbroath, Dundee (Tay estuary), Oslo (fjord) → sea within
+// ~1 km; Kirriemuir, Madrid, Belgrade → none; a lone 0 m reading near
+// Amsterdam's canals or Perth's river is rejected by the 2-hit rule.
+
+export const SEA_RINGS_M = [200, 400, 700, 1000, 1500, 2500];
+const SEA_BEARINGS = 12; // every 30°
+
+export function seaRingPoints(lat, lon) {
+  const pts = [[lat, lon]];
+  const mPerDegLon = 111320 * Math.cos((lat * Math.PI) / 180);
+  for (const d of SEA_RINGS_M) {
+    for (let i = 0; i < SEA_BEARINGS; i++) {
+      const b = (i * 360) / SEA_BEARINGS;
+      const r = (b * Math.PI) / 180;
+      pts.push([lat + (d * Math.cos(r)) / 111320, lon + (d * Math.sin(r)) / mPerDegLon]);
+    }
+  }
+  return pts;
+}
+
+// elevations[] in the same order as seaRingPoints(). A ring counts as
+// "sea" when ≥2 of its samples are 0 m, or 1 is and the next ring out
+// has ≥2 — one stray 0 next to a canal or a river isn't the sea.
+export function seaFromElevations(elevations) {
+  if (!Array.isArray(elevations) || elevations.length !== 1 + SEA_RINGS_M.length * SEA_BEARINGS) return null;
+  if (elevations[0] === 0) return { distance_m: 0, bearing: null };
+  const zerosIn = (ring) =>
+    elevations
+      .slice(1 + ring * SEA_BEARINGS, 1 + (ring + 1) * SEA_BEARINGS)
+      .map((v, i) => (v === 0 ? i : -1))
+      .filter((i) => i >= 0);
+  for (let ring = 0; ring < SEA_RINGS_M.length; ring++) {
+    const here = zerosIn(ring);
+    const next = ring + 1 < SEA_RINGS_M.length ? zerosIn(ring + 1) : [];
+    if (here.length >= 2 || (here.length === 1 && next.length >= 2)) {
+      // Mean direction of the sea samples (circular mean of bearings).
+      let x = 0, y = 0;
+      for (const i of here) {
+        const r = ((i * 360) / SEA_BEARINGS) * (Math.PI / 180);
+        x += Math.sin(r);
+        y += Math.cos(r);
+      }
+      const deg = ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+      return { distance_m: SEA_RINGS_M[ring], bearing: compassOf(deg) };
+    }
+  }
+  return null;
+}
+
+export async function fetchSeaProximity(lat, lon) {
+  const pts = seaRingPoints(lat, lon);
   try {
     const d = await fetchJSON(
-      "https://overpass-api.de/api/interpreter",
-      { method: "POST", body: "data=" + encodeURIComponent(query) },
-      7000
+      `https://api.open-meteo.com/v1/elevation?latitude=${pts.map((p) => p[0].toFixed(5)).join(",")}` +
+        `&longitude=${pts.map((p) => p[1].toFixed(5)).join(",")}`
     );
-    let best = null;
-    for (const el of d.elements || []) {
-      const c = el.center;
-      if (!c) continue;
-      const dist = haversineMeters(lat, lon, c.lat, c.lon);
-      if (!best || dist < best.distance_m) {
-        const tags = el.tags || {};
-        let form = "lake";
-        if (tags.natural === "coastline") form = "sea";
-        else if (tags.waterway) form = tags.waterway === "river" ? "river" : "waterway";
-        best = { distance_m: Math.round(dist), form, name: tags.name || null };
-      }
-    }
-    return best;
+    return { sea: seaFromElevations(d.elevation), centreElevation: d.elevation?.[0] ?? null };
   } catch {
-    return null;
+    return { sea: null, centreElevation: null };
   }
 }
 
+// ─── Named water, from OpenStreetMap (best effort) ────────────────
+
+export const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+];
+
+// Shortest distance from a point to a polyline, metres. Equirectangular
+// projection around the point — accurate to well under 1% at 3 km.
+export function distanceToPolylineM(lat, lon, geometry) {
+  if (!geometry?.length) return Infinity;
+  const kx = 111320 * Math.cos((lat * Math.PI) / 180);
+  const ky = 111320;
+  const pts = geometry.map((g) => [(g.lon - lon) * kx, (g.lat - lat) * ky]);
+  if (pts.length === 1) return Math.hypot(pts[0][0], pts[0][1]);
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1];
+    const [bx, by] = pts[i];
+    const dx = bx - ax, dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+
+function waterForm(tags = {}) {
+  if (tags.natural === "coastline") return "sea";
+  if (tags.waterway === "river" || tags.water === "river") return "river";
+  if (tags.waterway || tags.water === "canal") return "waterway";
+  return "lake";
+}
+
+// Nearest element by true distance to its geometry (the old version
+// measured to each way's *centre*, which for a long coastline or river
+// can be kilometres from the bit that's actually next to you).
+export function nearestWaterFromOverpass(lat, lon, elements) {
+  let best = null;
+  for (const el of elements || []) {
+    const dist = distanceToPolylineM(lat, lon, el.geometry);
+    if (!Number.isFinite(dist)) continue;
+    if (!best || dist < best.distance_m) {
+      best = { distance_m: Math.round(dist), form: waterForm(el.tags), name: el.tags?.name || null };
+    }
+  }
+  return best;
+}
+
+const CACHE_PREFIX = "bhoomee_water_v2:";
+const CACHE_TTL_MS = 30 * 24 * 3600 * 1000;
+const cacheKey = (lat, lon) => `${CACHE_PREFIX}${lat.toFixed(3)},${lon.toFixed(3)}`; // ~110 m cell
+
+function readCache(lat, lon) {
+  try {
+    const raw = globalThis.localStorage?.getItem(cacheKey(lat, lon));
+    if (!raw) return undefined;
+    const { at, value } = JSON.parse(raw);
+    if (Date.now() - at > CACHE_TTL_MS) return undefined;
+    return value;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCache(lat, lon, value) {
+  try {
+    globalThis.localStorage?.setItem(cacheKey(lat, lon), JSON.stringify({ at: Date.now(), value }));
+  } catch { /* storage full or blocked — fine */ }
+}
+
+// Tries each public Overpass server in turn with a short timeout; a 5xx
+// comes back in well under a second, so the fallbacks cost little.
+// Successful answers are cached for 30 days per ~110 m cell, so one good
+// response keeps a place's river named even when every server is down.
+export async function fetchNearestWater(lat, lon, { endpoints = OVERPASS_ENDPOINTS, timeoutMs = 4000 } = {}) {
+  const cached = readCache(lat, lon);
+  if (cached !== undefined) return cached;
+  const query = `[out:json][timeout:8];(
+    way["natural"="coastline"](around:3000,${lat},${lon});
+    way["natural"="water"](around:3000,${lat},${lon});
+    way["waterway"~"^(river|stream|canal)$"](around:3000,${lat},${lon});
+  );out tags geom;`;
+  for (const url of endpoints) {
+    try {
+      const d = await fetchJSON(url, { method: "POST", body: new URLSearchParams({ data: query }) }, timeoutMs);
+      const best = nearestWaterFromOverpass(lat, lon, d.elements);
+      writeCache(lat, lon, best);
+      return best;
+    } catch { /* next server */ }
+  }
+  return null; // every server down — not cached, try again next time
+}
+
+// One view of "the water near you". The sea comes from the elevation
+// model (reliable); named rivers/burns/lakes from OSM (when reachable).
+export function mergeWater(osm, sea) {
+  const fromSea = sea ? { distance_m: sea.distance_m, form: "sea", name: null, bearing: sea.bearing } : null;
+  if (osm && fromSea) {
+    // OSM coastline is more precise than a ring estimate; keep its distance.
+    if (osm.form === "sea") return { ...osm, bearing: fromSea.bearing };
+    return osm.distance_m <= fromSea.distance_m ? osm : fromSea;
+  }
+  return osm || fromSea || null;
+}
+
+function withDeadline(promise, ms, fallback) {
+  let timer;
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((resolve) => { timer = setTimeout(() => resolve(fallback), ms); }),
+  ]);
+}
+
+// How long the pack waits for OpenStreetMap. Everything else answers in
+// ~300 ms; Overpass servers often hang for their full timeout. Past the
+// budget the pack builds without river names, and the lookup carries on
+// in the background so the next Refresh gets them from cache.
+export const OSM_BUDGET_MS = 2500;
+
 // Assembles the `body` + `liveState` the pilgrim engine expects, from a
-// single set of coordinates. Every field degrades to the engine's own
-// place-blind default if its source is unreachable.
-export async function buildContext(lat, lon) {
-  const [place, weather, elevation, water] = await Promise.all([
+// single set of coordinates. Every field degrades to null (never to a
+// made-up value) if its source is unreachable; the engine's templates
+// handle null with place-blind wording.
+export async function buildContext(lat, lon, { osmBudgetMs = OSM_BUDGET_MS, osmTimeoutMs } = {}) {
+  const [place, weather, elevation, seaProbe, osmWater, air] = await Promise.all([
     reverseGeocode(lat, lon),
     fetchWeather(lat, lon),
     fetchElevation(lat, lon),
-    fetchNearestWater(lat, lon),
+    fetchSeaProximity(lat, lon),
+    withDeadline(fetchNearestWater(lat, lon, osmTimeoutMs ? { timeoutMs: osmTimeoutMs } : undefined), osmBudgetMs, null),
+    fetchAirQuality(lat, lon),
   ]);
 
   const body = {
     place_label: place.label,
-    nearest_water: water,
+    nearest_water: mergeWater(osmWater, seaProbe.sea),
+    sea: seaProbe.sea, // { distance_m, bearing } | null — drives "coastal"
     aridity: "temperate",
     terrain_class: elevation != null && elevation > 500 ? "upland" : "lowland",
     wind_pattern: weather.windPattern,
-    darksky_bortle: 5,
+    darksky_bortle: null, // no keyless light-pollution source yet — don't guess
   };
 
   const liveState = {
     weather: weather.weatherText,
-    daylight_phase: phaseFromHour(weather.localHour, {
-      longDays: false, // engine recomputes long_days for real; phase text just needs a hint
-      wetNow: /rain|monsoon|wet|storm|drizzle|snow|fog|mist/i.test(weather.weatherText),
-    }),
-    air_reading_plain: weather.airReadingPlain,
+    daylight_phase: weather.phase,
+    is_dark: weather.isDark,
+    sunrise: weather.sunrise,
+    sunset: weather.sunset,
+    gust_kmh: weather.gustKmh,
+    rain_last_24h_mm: weather.rainLast24hMm,
+    air, // { aqi, band, pm2_5, pm10 } | null
   };
 
   return { body, liveState, place };

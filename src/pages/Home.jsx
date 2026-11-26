@@ -97,7 +97,13 @@ export default function Home() {
         <>
           <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 4 }}>
             <span style={{ fontSize: 12, color: "#9A968A" }}>
-              {pack.senses.season} · {pack.senses.daylight_hours}h of daylight · {pack.senses.weather}
+              {/* Only what we actually measured — a failed fetch is left out, not guessed. */}
+              {[
+                pack.senses.season,
+                `${pack.senses.daylight_hours}h of daylight`,
+                pack.senses.weather,
+                pack.senses.air && `air ${pack.senses.air.band}`,
+              ].filter(Boolean).join(" · ")}
             </span>
             <button onClick={findMissions} style={{ border: "none", background: "transparent", color: "#9A968A", fontSize: 12, cursor: "pointer", fontFamily: "inherit" }}>
               Refresh

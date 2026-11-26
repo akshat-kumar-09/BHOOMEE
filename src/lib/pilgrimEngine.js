@@ -35,7 +35,8 @@ function seasonOf(latDeg, date) {
 }
 
 // Senses = real computed light/season  +  live-state (weather/air) from provider.
-function readSenses(coords, date, liveState) {
+// Anything the provider couldn't fetch stays null; templates must cope.
+export function readSenses(coords, date, liveState = {}) {
   const dl = daylightHours(coords.lat, date);
   return {
     season: seasonOf(coords.lat, date),
@@ -44,15 +45,20 @@ function readSenses(coords, date, liveState) {
     short_days: dl <= 10,
     night_reachable: dl <= 20,           // is real darkness available in the trip window
     wet_now: /rain|monsoon|wet|storm|drizzle|snow|fog|mist/i.test(liveState.weather || ""),
-    daylight_phase: liveState.daylight_phase, // provider (would be from local clock)
-    weather: liveState.weather,
-    air_reading_plain: liveState.air_reading_plain,
+    daylight_phase: liveState.daylight_phase ?? null, // from the real sun (geo.lightFromSun)
+    is_dark: liveState.is_dark ?? null,
+    sunrise: liveState.sunrise ?? null,
+    sunset: liveState.sunset ?? null,
+    weather: liveState.weather ?? null,
+    air: liveState.air ?? null,          // { aqi, band } | null — never inferred
   };
 }
 
 /* ─── PLACE_KIND: derived from Body facts, never from a name ─── */
 
-function classifyPlaceKind(body) {
+export function classifyPlaceKind(body) {
+  // The sea defines a harbour town even when a burn runs closer by.
+  if (body.sea && body.sea.distance_m <= 1200) return "coastal";
   const w = body.nearest_water;
   if (w && w.form === "sea" && w.distance_m <= 1200) return "coastal";
   if (w && (w.form === "river" || w.form === "waterway") && w.distance_m <= 800) return "river";
@@ -75,23 +81,56 @@ const SLOTS = {
        upland:  "cloud tearing over the ridge, grass laid flat",
        urban:   "litter, steam from a vent, a swaying branch" }[ctx.kind]),
 
+  // Jane's poetic name for the water (framing only).
   local_water_form: (ctx) => {
     const w = ctx.body.nearest_water;
-    if (!w || w.form === "none") return "the nearest water — even the rain in the gutter is her, passing through";
+    if (!w || w.form === "none") return "whatever water is closest — even the rain in the gutter is her, passing through";
     return w.name ? w.name : ({ sea:"the open sea", river:"the river", waterway:"the channel", lake:"the lake", wash:"the seasonal wash" }[w.form] || "the water");
+  },
+
+  // Plain, findable directions for the task line. Never poetic, never
+  // a dangling dash clause: tasks are instructions.
+  water_where: (ctx) => {
+    const w = ctx.body.nearest_water;
+    if (!w || w.form === "none") return "the nearest water you know of: a pond, a canal, a burn, even a drain after rain";
+    const name = w.name || ({ sea:"the sea", river:"the river", waterway:"the burn or channel", lake:"the lake", wash:"the wash" }[w.form] || "the water");
+    const dist = w.distance_m >= 100 ? `, about ${roundDistance(w.distance_m)} ` : " ";
+    const dir = w.bearing ? `${w.bearing} of you` : "away";
+    return w.distance_m >= 100 ? `${name}${dist}${dir}` : `${name}, right beside you`;
+  },
+
+  water_follow: (ctx) => {
+    const w = ctx.body.nearest_water;
+    if (!w || w.form === "none") return "the nearest water you can find";
+    if (w.name) return w.name;
+    return ({ sea:"the shoreline", river:"the riverbank", waterway:"the burn", lake:"the lake shore" }[w.form] || "the water's edge");
   },
 
   light_quality: (ctx) => {
     const s = ctx.senses;
+    if (s.is_dark) return "gone for the day, so the town is making its own";
     if (s.wet_now) return "diffused and silver, the way it goes when it has to come through water first";
     if (s.long_days) return "thin and long-lasting, the way it is when the days refuse to end";
     if (s.short_days) return "low and gold, gone almost as soon as it arrives";
     return "even and clear, holding steady through the day";
   },
 
-  daylight_phase: (ctx) => ctx.senses.daylight_phase,
+  // "…moves {{light_phrase}}" — reads right for every phase, including
+  // unknown (the old "under this night light" came from pasting the raw
+  // phase into a fixed sentence).
+  light_phrase: (ctx) => ({
+    "early morning": "in the early-morning light",
+    "morning": "in the morning light",
+    "wet morning": "in the wet morning light",
+    "midday": "in the midday light",
+    "afternoon": "in the afternoon light",
+    "low evening": "in the low evening light",
+    "dusk": "in the last of the light",
+    "night": "under the streetlights",
+  }[ctx.senses.daylight_phase] || "in whatever light there is right now"),
 
   light_landing_candidate: (ctx) => {
+    if (ctx.senses.is_dark) return "under a streetlight, in a lit window, across wet tarmac";
     if (ctx.senses.wet_now) return "on wet stone, on the rain-dark street, caught in a puddle";
     return ({ coastal: "on the water, on a sun-bright wall",
        river:   "on the water, on wet stone",
@@ -102,9 +141,17 @@ const SLOTS = {
 
   darksky_hint: (ctx) => {
     const b = ctx.body.darksky_bortle;
+    if (b == null) return "Give your eyes ten minutes away from screens and streetlights before you count";
     if (b <= 3) return "The sky here is genuinely dark — you may see more than you expect";
     if (b <= 5) return "Some glow on the horizon, but the brighter stars will come";
     return "The city keeps most of them hidden — find the darkest corner and let your eyes adjust";
+  },
+
+  // A full sentence or nothing. Only a reading we actually fetched.
+  air_reading_sentence: (ctx) => {
+    const a = ctx.senses.air;
+    if (!a || a.aqi == null || !a.band) return "";
+    return ` Right now the air here rates ${a.band} (European AQI ${a.aqi}).`;
   },
 
   wild_growth_candidate: (ctx) =>
@@ -131,10 +178,16 @@ const SLOTS = {
   count: (ctx) => ctx.timeBudgetMin >= 15 ? "five" : "three",
   time_budget: (ctx) => `${ctx.timeBudgetMin} minutes`,
   prior_tile_place: (ctx) => ctx.priorTile || "the first place you stood here",
-  air_reading_plain: (ctx) => ctx.senses.air_reading_plain,
 };
 
-function fill(text, ctx) {
+// "650 m" under a kilometre, "1.5 km" above. Ring estimates are coarse,
+// so don't print false precision.
+function roundDistance(m) {
+  if (m < 1000) return `${Math.max(100, Math.round(m / 50) * 50)} m`;
+  return `${Math.round(m / 100) / 10} km`;
+}
+
+export function fill(text, ctx) {
   return text.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     const r = SLOTS[key];
     return r ? r(ctx) : `{{${key}}}`;
@@ -152,22 +205,22 @@ const T = {
       shared:"Each follow a different moving thing, then compare where the wind took them." },
     document: { id:"A2", budget:3,
       jane:"Breathe with me a moment. This is the exact air {{place}} is making today.",
-      task:"Stand still for {{count}} slow breaths. Note whether the air today is {{air_reading_plain}} — and one smell it carries.",
+      task:"Stand still for {{count}} slow breaths.{{air_reading_sentence}} Note one smell the air carries.",
       artifact:"breath-count + one-word smell + sky photo",
       shared:"Breathe together, then each name a different smell." },
   },
   Water: {
-    notice: { id:"W1", budget:15,
+    notice: { id:"W1", budget:15, daylight:true,
       jane:"There's water near you that travelled a very long way to arrive as {{local_water_form}}. Go and stand where it is.",
-      task:"Go to the nearest water you can reach on foot — {{local_water_form}}. Stand with it for a minute. Photograph the way it moves under this {{daylight_phase}} light.",
+      task:"Go to {{water_where}}. Stand with it for a minute and photograph the way it moves {{light_phrase}}.",
       artifact:"photo of the water",
       shared:"One films the water, one records its sound; combine." },
-    understand: { id:"W2", budget:30,
+    understand: { id:"W2", budget:30, daylight:true,
       jane:"Water is always on its way somewhere. Walk with it a while and see where it's headed after you turn back.",
-      task:"Follow {{local_water_form}} in one direction for as long as your time allows. Photograph where you had to stop — that's the next place it's going without you.",
+      task:"Follow {{water_follow}} in one direction for as long as your time allows. Photograph where you had to stop — that's the next place it's going without you.",
       artifact:"photo at the turn-back point",
       shared:"Split — one upstream, one downstream; meet and swap photos." },
-    contribute: { id:"W3", budget:15,
+    contribute: { id:"W3", budget:15, daylight:true,
       jane:"This edge has been carrying something that isn't hers. Lift one thing away — that's all. She'll feel it.",
       task:"At the water's edge, gather any one piece of waste that doesn't belong and take it to a bin. Photograph the spot before and after.",
       artifact:"before/after pair",
@@ -176,7 +229,7 @@ const T = {
   Light: {
     notice: { id:"L1", budget:8,
       jane:"The light is doing something particular right now — {{light_quality}}. Go and catch it before it moves on.",
-      task:"Find where the {{daylight_phase}} light lands best near you — {{light_landing_candidate}}. Photograph the light itself, not the object.",
+      task:"Find where the light lands best near you right now — {{light_landing_candidate}}. Photograph the light itself, not the object.",
       artifact:"a photo of light",
       shared:"Each photograph the same light from opposite sides." },
     understand: { id:"L2", budget:15, needs:"night",
@@ -198,12 +251,12 @@ const T = {
       shared:"Walk apart; text each other when you find quiet — meet in the middle." },
   },
   Soil: {
-    notice: { id:"S1", budget:8,
+    notice: { id:"S1", budget:8, daylight:true,
       jane:"Look down. Something is growing here that no one invited, and it came anyway. That's her, being stubborn and alive.",
       task:"Find one living thing growing where no one planted it — {{wild_growth_candidate}}. Get close. Photograph how it made room for itself.",
       artifact:"close-up photo",
       shared:"Each find a different volunteer plant; compare their survival tricks." },
-    document: { id:"S2", budget:15,
+    document: { id:"S2", budget:15, daylight:true,
       jane:"The ground under {{place}} is not one thing. Kneel and meet what she's made of here.",
       task:"Without taking anything, photograph {{count}} different materials the ground here is made of — {{soil_material_candidates}}. Line the photos up.",
       artifact:"a set of 3–4 photos",
@@ -271,6 +324,10 @@ export function generatePack({ coords, date, trip, body, liveState }) {
         const { tpl } = arc[cursor[d]];
         // gate night-only templates
         if (tpl.needs === "night" && !senses.night_reachable) { cursor[d]++; continue; }
+        // Safety: water edges (and close-up ground work) only in daylight.
+        // A one-day pack built after dark leaves them out; Refresh in
+        // daylight brings them back. Multi-day packs keep them, flagged.
+        if (tpl.daylight && senses.is_dark && trip.days <= 1) { cursor[d]++; continue; }
         const ctx = { body, senses, kind, timeBudgetMin: tpl.budget, companion: trip.companion };
         missions.push(renderMission({ domain: d, tpl, ctx, n: cursor[d] + 1, m: arc.length, day: (missions.length % trip.days) + 1 }));
         cursor[d]++; added = true;
@@ -318,6 +375,7 @@ function renderMission({ domain, tpl, ctx, n, m, day }) {
     sharedVariant: tpl.shared,
     artifact: tpl.artifact,
     timeBudgetMin: tpl.budget,
+    daylightOnly: Boolean(tpl.daylight),
     companionRendered: ctx.companion !== "solo" ? fill(tpl.shared, ctx) : null,
   };
 }
