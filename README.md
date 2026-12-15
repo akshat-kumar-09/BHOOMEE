@@ -19,7 +19,7 @@ The body is **Bhumi**. The voice is **Jane** — the voice of the earth, transla
 ## Stack
 
 - Vite + React 18 + Tailwind v4
-- Anthropic SDK (`claude-sonnet-4-5`) for Jane — via a serverless proxy in production so the key stays server-side
+- Anthropic SDK (`claude-sonnet-5-5`) for Jane — via a serverless proxy in production so the key stays server-side
 - Firebase Firestore for live team sync (optional, env-gated)
 
 ## Setup
@@ -39,6 +39,7 @@ Without an API key the app runs in **demo mode** with in-character mock replies,
 | `VITE_ANTHROPIC_API_KEY`          | local only   | Anthropic key for live Jane. Bundled into the browser — **dev only**.  |
 | `ANTHROPIC_API_KEY`               | Vercel only  | Anthropic key for the `/api/jane` proxy. Stays server-side.            |
 | `VITE_JANE_PROXY`                 | Vercel       | Set to `1` so the frontend routes Jane through `/api/jane`.            |
+| `JANE_MODEL`                      | Vercel, optional | Override Jane's model (default `claude-sonnet-5-5`) without code changes. |
 | `VITE_FIREBASE_API_KEY` …         | local+Vercel | Firebase web-app config (6 values) — enables team sync.                |
 | `VITE_TEAM_ID`                    | optional     | Private team id (default `bhumi-duo`). Same value = same team.         |
 
