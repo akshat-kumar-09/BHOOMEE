@@ -4,6 +4,7 @@ import StepCoach from "../components/StepCoach.jsx";
 import JaneNote from "../components/JaneNote.jsx";
 import Progress from "../components/Progress.jsx";
 import LocationMap from "../components/LocationMap.jsx";
+import GroundCard, { GroundLine, GroundButton } from "../components/GroundCard.jsx";
 import { FirstMission, NeighbourCard, useNeighbour } from "../components/Neighbour.jsx";
 import { getPosition, isEurope, buildContext } from "../lib/geo.js";
 import { generatePack } from "../lib/pilgrimEngine.js";
@@ -227,34 +228,10 @@ function DomainPipeline({ group, place, completed, toggleStep, expanded, onToggl
 
 function EmptyState({ onFind }) {
   return (
-    <div style={{ textAlign: "center", padding: "36px 24px 28px", background: "#FFFFFF", borderRadius: 20, boxShadow: "var(--shadow-card)" }}>
-      <div
-        style={{
-          width: 64, height: 64, borderRadius: "50%", margin: "0 auto 18px", fontSize: 28,
-          background: "radial-gradient(circle at 32% 28%, #A9C9E8, #3E6B6A 70%)",
-          boxShadow: "0 4px 14px -4px rgba(62,107,106,0.55), inset 0 1px 1px rgba(255,255,255,0.4)",
-          display: "flex", alignItems: "center", justifyContent: "center",
-        }}
-      >
-        🧭
-      </div>
-      <p className="bhumi-display" style={{ fontSize: 19, color: "#1C1710", lineHeight: 1.35, marginBottom: 10, maxWidth: 380, marginLeft: "auto", marginRight: "auto" }}>
-        Jane can read the season, the light, and the water nearest to you — right now.
-      </p>
-      <p style={{ fontSize: 13.5, color: "#8A7F68", lineHeight: 1.6, marginBottom: 22, maxWidth: 360, marginLeft: "auto", marginRight: "auto" }}>
-        Not a to-do list — a pipeline worth finishing. Europe only for now, while Jane learns the rest of the map.
-      </p>
-      <button
-        onClick={onFind}
-        style={{
-          border: "none", borderRadius: 999, color: "#fff", fontSize: 14.5, fontWeight: 600, padding: "13px 28px", cursor: "pointer", fontFamily: "inherit",
-          background: "linear-gradient(135deg, #4E8A47, #2D6B22)",
-          boxShadow: "0 6px 16px -4px rgba(45,107,34,0.5)",
-        }}
-      >
-        Find my ground
-      </button>
-    </div>
+    <GroundCard icon="🧭" title="Jane can read the season, the light, and the water nearest to you — right now.">
+      <GroundLine>Not a to-do list — a pipeline worth finishing. Europe only for now, while Jane learns the rest of the map.</GroundLine>
+      <GroundButton onClick={onFind}>Find my ground</GroundButton>
+    </GroundCard>
   );
 }
 

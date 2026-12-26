@@ -39,9 +39,9 @@ describe("next step", () => {
   });
   it("waits for another day, then says how long it has been since the latest visit", () => {
     const n = { name: "Ivy", visits: [visit(10), visit(20)] };
-    expect(nextStep(n, at(20, 18))).toMatchObject({ text: expect.stringMatching(/^Tomorrow, or whenever you next pass\./) });
-    expect(nextStep(n, at(21))).toMatchObject({ text: expect.stringMatching(/^You were last there yesterday\./) });
-    expect(nextStep(n, at(26)).text).toMatch(/^You were last there 6 days ago\./);
+    expect(nextStep(n, at(20, 18))).toBe("Walk back tomorrow. See what's changed.");
+    expect(nextStep(n, at(21))).toMatch(/^A day since you were there\./);
+    expect(nextStep(n, at(26))).toMatch(/^6 days since you were there\./);
   });
 });
 
@@ -50,7 +50,7 @@ describe("the walk's briefing", () => {
 
   it("says what it's like out, by day and after dark", () => {
     expect(conditionsLine(calm)).toBe("Arbroath · clear · air fair · sun sets 15:39");
-    expect(conditionsLine({ ...calm, isDark: true })).toBe("Arbroath · clear · air fair · dark now");
+    expect(conditionsLine({ ...calm, isDark: true })).toBe("Arbroath · clear · air fair");
   });
   it("says nothing it doesn't know", () => {
     expect(conditionsLine(null)).toBe("");
@@ -61,7 +61,7 @@ describe("the walk's briefing", () => {
   it("warns about dark, strong gusts and thunder, and only then", () => {
     expect(cautions(calm)).toEqual([]);
     expect(cautions({ ...calm, isDark: true })).toEqual([expect.stringMatching(/lit streets/)]);
-    expect(cautions({ ...calm, gustKmh: 64.8 })).toEqual([expect.stringMatching(/gusting to 65 km\/h/)]);
+    expect(cautions({ ...calm, gustKmh: 64.8 })).toEqual([expect.stringMatching(/65 km\/h/)]);
     expect(cautions({ ...calm, weather: "thunderstorm", gustKmh: 80, isDark: true })).toHaveLength(3);
   });
   it("never calls freezing rain, or a code it doesn't know, clear", async () => {
@@ -70,7 +70,7 @@ describe("the walk's briefing", () => {
     withCode(67);
     const icy = await readHere();
     expect(icy.weather).toBe("freezing rain");
-    expect(cautions(icy)[0]).toMatch(/may be ice/);
+    expect(cautions(icy)[0]).toMatch(/Freezing rain/);
     withCode(1234);
     expect((await readHere()).weather).toBeNull();
   });
@@ -79,7 +79,7 @@ describe("the walk's briefing", () => {
     vi.stubGlobal("fetch", vi.fn(async (u) => ({ ok: true, json: async () =>
       String(u).includes("bigdatacloud") ? { countryCode: "GB", city: "Arbroath" } : String(u).includes("air-quality") ? fx.air : fx.forecast })));
     const here = await readHere();
-    expect(conditionsLine(here)).toBe("Arbroath · overcast · air fair · dark now");
+    expect(conditionsLine(here)).toBe("Arbroath · overcast · air fair");
     expect(cautions(here)).toHaveLength(2);
     expect(here).not.toHaveProperty("lat"); // the exact spot is never kept
   });

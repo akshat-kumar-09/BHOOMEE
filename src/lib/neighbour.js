@@ -92,7 +92,8 @@ export async function readStamp() {
 
 export function conditionsLine(here) {
   if (!here) return "";
-  const light = here.isDark ? "dark now" : here.isDark === false && here.sunset && `sun sets ${here.sunset.slice(11, 16)}`;
+  // After dark the caution already says so.
+  const light = here.isDark === false && here.sunset && `sun sets ${here.sunset.slice(11, 16)}`;
   return [here.place, here.weather, here.air && `air ${here.air}`, light].filter(Boolean).join(" · ");
 }
 
@@ -101,10 +102,10 @@ export function conditionsLine(here) {
 export function cautions(here) {
   if (!here) return [];
   return [
-    /thunder/i.test(here.weather || "") && "There's thunder about. Wait for it to pass before you go.",
-    /freezing (rain|drizzle)/i.test(here.weather || "") && "It's raining and freezing, so the ground may be ice. Wait for it to pass.",
-    here.gustKmh >= 60 && `The wind is gusting to ${Math.round(here.gustKmh)} km/h. Keep away from trees, cliffs and the sea, or wait for it to drop.`,
-    here.isDark && "It's dark. Stay on lit streets, away from the water's edge.",
+    /thunder/i.test(here.weather || "") && "Thunder about. Wait for it to pass.",
+    /freezing (rain|drizzle)/i.test(here.weather || "") && "Freezing rain. Wait for it to pass.",
+    here.gustKmh >= 60 && `Gusts of ${Math.round(here.gustKmh)} km/h. Stay clear of trees, cliffs and the sea.`,
+    here.isDark && "Dark out. Stay on lit streets.",
   ].filter(Boolean);
 }
 
@@ -161,8 +162,6 @@ export function daysBetween(from, to) {
 // Always exactly one next step, and it always builds on the last one.
 export function nextStep({ visits }, now = Date.now()) {
   const days = daysBetween(visits[visits.length - 1].at, now);
-  const when = days <= 0 ? "Tomorrow, or whenever you next pass."
-    : days === 1 ? "You were last there yesterday."
-    : `You were last there ${days} days ago.`;
-  return { text: `${when} Stand in the same spot, take the same photo, and look for one thing that has changed.` };
+  if (days <= 0) return "Walk back tomorrow. See what's changed.";
+  return `${days === 1 ? "A day" : `${days} days`} since you were there. Walk back. What's changed?`;
 }
