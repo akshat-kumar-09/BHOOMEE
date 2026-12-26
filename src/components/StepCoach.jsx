@@ -1,51 +1,12 @@
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { coachJane, janeIsLive } from "../lib/jane.js";
+import { resizeImage } from "../lib/photo.js";
 import { useApp } from "../context/AppContext.jsx";
 import { CITIES, USER_CITY } from "../data/cities.js";
 
 const MAX_IMAGES = 6;
 const MEDIA_ACCEPT = "image/*,video/*,.heic,.heif";
-
-// Downscales on-device before upload. Uses createImageBitmap when available
-// so iPad HEIC photos (the default Camera format) still go through.
-function resizeImage(file, maxDim = 1280, quality = 0.82) {
-  return decodeToBitmap(file).then((bitmap) => {
-    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
-    const w = Math.round(bitmap.width * scale);
-    const h = Math.round(bitmap.height * scale);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
-    if (typeof bitmap.close === "function") bitmap.close();
-    const dataUrl = canvas.toDataURL("image/jpeg", quality);
-    return { dataUrl, base64: dataUrl.split(",")[1], mediaType: "image/jpeg", kind: "image" };
-  });
-}
-
-function decodeToBitmap(file) {
-  if (typeof createImageBitmap === "function") {
-    return createImageBitmap(file).catch(() => decodeViaImageElement(file));
-  }
-  return decodeViaImageElement(file);
-}
-
-function decodeViaImageElement(file) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Couldn't read that photo"));
-    };
-    img.src = url;
-  });
-}
 
 // Claude accepts images, not video files — pull a still from the clip so the
 // user can still send what they filmed on iPad.

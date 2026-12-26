@@ -4,6 +4,7 @@ import StepCoach from "../components/StepCoach.jsx";
 import JaneNote from "../components/JaneNote.jsx";
 import Progress from "../components/Progress.jsx";
 import LocationMap from "../components/LocationMap.jsx";
+import { FirstMission, NeighbourCard, useNeighbour } from "../components/Neighbour.jsx";
 import { getPosition, isEurope, buildContext } from "../lib/geo.js";
 import { generatePack } from "../lib/pilgrimEngine.js";
 import { useApp } from "../context/AppContext.jsx";
@@ -24,6 +25,7 @@ function groupByDomain(missions) {
 }
 
 export default function Home() {
+  const { neighbour, refresh: refreshNeighbour } = useNeighbour();
   const { todayPack, setTodayPack, completed, toggleStep } = useApp();
   const [state, setState] = useState(todayPack ? "ready" : "idle"); // idle | working | ready | notEurope | error
   const [pack, setPack] = useState(todayPack);
@@ -64,9 +66,22 @@ export default function Home() {
 
   const domains = pack ? groupByDomain(pack.missions) : [];
 
+  // One thing first. The place missions wait until it's done.
+  if (!neighbour) {
+    return (
+      <div className="bhumi-page">
+        <BrandHeader />
+        {neighbour === null && <FirstMission onFiled={refreshNeighbour} />}
+      </div>
+    );
+  }
+
   return (
     <div className="bhumi-page">
       <BrandHeader subtitle={pack ? `${pack.place_label} · your ground, right now` : "Your ground, right now"} />
+
+      <NeighbourCard neighbour={neighbour} onChange={refreshNeighbour} />
+      <h2 className="bhumi-display" style={{ fontSize: 18, color: "#1C1710", margin: "30px 0 12px" }}>More around you</h2>
 
       {coords && state === "ready" && <LocationMap lat={coords.lat} lon={coords.lon} />}
 
