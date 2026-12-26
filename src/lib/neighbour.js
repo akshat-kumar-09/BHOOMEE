@@ -1,8 +1,8 @@
 /* ════════════════════════════════════════════════════════════════
    NEIGHBOUR — the first mission, and what grows from it.
    Bhoomee asks where you are, then the first mission is always the
-   same: go on a walk. You bring back one rooted living thing. Rooted,
-   so it is still there next time; every later visit adds to its record.
+   same: go on a walk. If something stops you on the way, its photo
+   starts a record, and every later visit adds to it.
 
    Kept on this device only (IndexedDB: photos outgrow localStorage).
 ═══════════════════════════════════════════════════════════════════ */
@@ -117,7 +117,15 @@ const WALK_KEY = "bhoomee_first_walk";
 const WALK_TTL_MS = 3 * 3600 * 1000; // after this the light and weather are out of date
 
 export function saveWalk(here, now = Date.now()) {
-  const walk = { at: now, here };
+  return storeWalk({ at: now, here });
+}
+
+// Restarts the clock, so a long walk isn't forgotten halfway round.
+export function stepOutside(walk, now = Date.now()) {
+  return storeWalk({ ...walk, outAt: now });
+}
+
+function storeWalk(walk) {
   try { localStorage.setItem(WALK_KEY, JSON.stringify(walk)); } catch { /* blocked: it lasts until the app closes */ }
   return walk;
 }
@@ -125,7 +133,7 @@ export function saveWalk(here, now = Date.now()) {
 export function loadWalk(now = Date.now()) {
   try {
     const walk = JSON.parse(localStorage.getItem(WALK_KEY));
-    return walk && now - walk.at < WALK_TTL_MS ? walk : null;
+    return walk && now - (walk.outAt || walk.at) < WALK_TTL_MS ? walk : null;
   } catch {
     return null;
   }

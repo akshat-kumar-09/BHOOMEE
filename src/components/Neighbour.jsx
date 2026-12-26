@@ -1,5 +1,6 @@
 /* The first mission and what grows from it: share where you are, go on a
-   walk, bring back one rooted living thing. Then walk back to it.
+   walk, say when you're outside. If something stops you, photograph it;
+   later you can walk back to it.
    Few words on purpose: one line and one button per step. */
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -7,7 +8,7 @@ import GroundCard, { GroundLine, GroundButton } from "./GroundCard.jsx";
 import { resizeImage, reportImage } from "../lib/photo.js";
 import {
   loadNeighbour, saveVisit, forgetNeighbour, readHere, readStamp, conditionsLine, cautions,
-  saveWalk, loadWalk, endWalk, stampLine, shareText, nextStep,
+  saveWalk, stepOutside, loadWalk, endWalk, stampLine, shareText, nextStep,
 } from "../lib/neighbour.js";
 
 /* Home remounts on every tab switch; remembering the last answer keeps
@@ -98,11 +99,24 @@ export function FirstMission({ onFiled }) {
     );
   }
 
+  // Out of the house. The photo is offered only now, never as homework.
+  if (walk.outAt) {
+    return (
+      <GroundCard icon="🌿" title="You're out. Now put me away.">
+        <div style={{ marginTop: 22 }}>
+          <PhotoButton onPhoto={setPhoto}>Something stopped me 📷</PhotoButton>
+        </div>
+      </GroundCard>
+    );
+  }
+
   return (
     <GroundCard icon="🥾" title="Go on a walk.">
-      <GroundLine>Bring back a photo of something with roots.</GroundLine>
-      {cautions(walk.here).map((c) => <GroundLine key={c} style={{ color: "#9A6A1A", marginTop: -12 }}>{c}</GroundLine>)}
-      <PhotoButton onPhoto={setPhoto}>Take its photo</PhotoButton>
+      {cautions(walk.here).map((c) => <GroundLine key={c} style={{ color: "#9A6A1A", margin: "0 auto 4px" }}>{c}</GroundLine>)}
+      {/* A thought you can only have once you've stepped outside. */}
+      <div style={{ marginTop: 22 }}>
+        <GroundButton onClick={() => setWalk(stepOutside(walk))}>I can feel the air</GroundButton>
+      </div>
       <div style={{ ...small, marginTop: 16 }}>
         {walk.here ? conditionsLine(walk.here) : (
           <>No location. <button type="button" onClick={() => { endWalk(); setWalk(null); }} style={{ ...quiet, fontSize: 12, padding: 0, color: "#2D6B22", fontWeight: 600 }}>Try again</button></>

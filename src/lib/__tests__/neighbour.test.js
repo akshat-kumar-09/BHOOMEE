@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   stampLine, shareText, daysBetween, nextStep, readHere, readStamp, saveVisit,
-  conditionsLine, cautions, saveWalk, loadWalk, endWalk,
+  conditionsLine, cautions, saveWalk, stepOutside, loadWalk, endWalk,
 } from "../neighbour.js";
 import fx from "./fixtures/open-meteo-2026-11-26.json";
 
@@ -94,6 +94,12 @@ describe("a walk in progress", () => {
     saveWalk({ place: "Arbroath" }, 1000);
     expect(loadWalk(1000 + 2 * 3600e3)).toEqual({ at: 1000, here: { place: "Arbroath" } });
     expect(loadWalk(1000 + 3 * 3600e3)).toBeNull();
+  });
+  it("remembers stepping outside, and counts the three hours from there", () => {
+    vi.stubGlobal("localStorage", store());
+    const out = stepOutside(saveWalk({ place: "Arbroath" }, 1000), 1000 + 2 * 3600e3);
+    expect(loadWalk(1000 + 4 * 3600e3)).toEqual(out);
+    expect(loadWalk(1000 + 5 * 3600e3)).toBeNull();
   });
   it("remembers a refusal too, so it doesn't ask again mid-walk, and ends when filed", () => {
     vi.stubGlobal("localStorage", store());
