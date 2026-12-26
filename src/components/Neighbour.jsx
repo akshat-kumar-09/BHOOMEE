@@ -1,10 +1,13 @@
-/* The first mission and everything that grows from it: meet one rooted
-   living thing, photograph it, name it. Then go back. */
+/* The first mission and what grows from it: share where you are, go on a
+   walk, bring back one rooted living thing. Then walk back to it. */
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import JaneNote from "./JaneNote.jsx";
 import { resizeImage, reportImage } from "../lib/photo.js";
-import { loadNeighbour, saveVisit, forgetNeighbour, readStamp, stampLine, shareText, nextStep } from "../lib/neighbour.js";
+import {
+  loadNeighbour, saveVisit, forgetNeighbour, readHere, readStamp, conditionsLine, cautions,
+  saveWalk, loadWalk, endWalk, stampLine, shareText, nextStep,
+} from "../lib/neighbour.js";
 
 /* Home remounts on every tab switch; remembering the last answer keeps
    the page from flashing empty each time. undefined = not read yet. */
@@ -72,37 +75,77 @@ function PhotoButton({ onPhoto, children }) {
   );
 }
 
-/* ─── The one thing ─────────────────────────────────────────────── */
+/* ─── The first mission: where are you? → go on a walk ──────────── */
+
+const lead = { fontSize: 15.5, lineHeight: 1.6, color: "#4A483A", margin: "0 0 12px" };
+const small = { fontSize: 12.5, lineHeight: 1.5, color: "#8A8678", margin: "14px 0 0", textAlign: "center" };
 
 export function FirstMission({ onFiled }) {
+  const [walk, setWalk] = useState(() => loadWalk());
   const [photo, setPhoto] = useState(null);
-  if (photo) return <Report photo={photo} onFiled={onFiled} onCancel={() => setPhoto(null)} />;
+
+  if (!walk) return <AskLocation onAnswer={(here) => setWalk(saveWalk(here))} />;
+  if (photo) {
+    return (
+      <Report
+        photo={photo}
+        askLocation={Boolean(walk.here)}
+        onFiled={() => { endWalk(); onFiled(); }}
+        onCancel={() => setPhoto(null)}
+      />
+    );
+  }
+
+  const conditions = conditionsLine(walk.here);
   return (
     <div className="bhumi-rise" style={{ ...card, padding: "26px 22px 24px" }}>
       <div style={kicker}>Your first mission</div>
-      <h1 className="bhumi-display" style={{ fontSize: 27, lineHeight: 1.2, color: "#1C1710", margin: "10px 0 14px" }}>
-        Meet one living thing that stays put.
-      </h1>
-      <p style={{ fontSize: 15.5, lineHeight: 1.6, color: "#4A483A", margin: "0 0 12px" }}>
-        A tree, a hedge, moss on a wall, a weed in the pavement. Choose one you pass often enough to see again.
+      <h1 className="bhumi-display" style={{ fontSize: 32, lineHeight: 1.15, color: "#1C1710", margin: "10px 0 8px" }}>Go on a walk.</h1>
+      {conditions && <div style={{ fontSize: 13, lineHeight: 1.5, color: "#8A8678", marginBottom: 14 }}>{conditions}</div>}
+      {!walk.here && (
+        <div style={{ fontSize: 13, lineHeight: 1.5, color: "#8A8678", marginBottom: 14 }}>
+          Bhoomee couldn't get your location. The walk still counts.{" "}
+          <button type="button" onClick={() => { endWalk(); setWalk(null); }} style={{ ...quiet, padding: 0, color: "#2D6B22", fontWeight: 600 }}>Try again</button>
+        </div>
+      )}
+      <p style={lead}>Ten minutes is plenty. No route, no target, phone in your pocket.</p>
+      <p style={{ ...lead, margin: 0 }}>
+        Somewhere along the way, stop for one living thing that stays put: a tree, a hedge, moss on a wall. Bring back its photo.
       </p>
-      <p style={{ fontSize: 15.5, lineHeight: 1.6, color: "#4A483A", margin: 0 }}>
-        Stand with it for ten slow breaths. Then take its photo and give it a name.
-      </p>
-      <JaneNote>The oxygen in every breath you take came from something green. Go and say hello to one of them.</JaneNote>
+      {cautions(walk.here).map((c) => (
+        <p key={c} style={{ background: "#FBEEDD", borderRadius: 10, padding: "10px 13px", fontSize: 13.5, lineHeight: 1.5, color: "#6B4A12", margin: "14px 0 0" }}>{c}</p>
+      ))}
+      <JaneNote>The oxygen in every breath you take came from something green. Go and walk among it.</JaneNote>
       <div style={{ marginTop: 20 }}>
-        <PhotoButton onPhoto={setPhoto}>I'm with it. Take its photo</PhotoButton>
+        <PhotoButton onPhoto={setPhoto}>I've stopped. Take its photo</PhotoButton>
       </div>
-      <p style={{ fontSize: 12.5, lineHeight: 1.5, color: "#8A8678", margin: "14px 0 0", textAlign: "center" }}>
-        Dark out, or can't get out? One you can see from a lit street or a window counts.
+      <p style={small}>Walk, wheel or wander. To the end of the street counts.</p>
+    </div>
+  );
+}
+
+function AskLocation({ onAnswer }) {
+  const [asking, setAsking] = useState(false);
+  function ask() {
+    setAsking(true);
+    readHere().then(onAnswer, () => onAnswer(null)); // refused: the walk goes ahead without it
+  }
+  return (
+    <div className="bhumi-rise" style={{ ...card, padding: "26px 22px 24px" }}>
+      <div style={kicker}>Before you start</div>
+      <h1 className="bhumi-display" style={{ fontSize: 29, lineHeight: 1.2, color: "#1C1710", margin: "10px 0 14px" }}>Where on Earth are you?</h1>
+      <p style={{ ...lead, margin: "0 0 20px" }}>
+        Share your location and Bhoomee will read the light, the weather and the air around you. Then it has one thing for you to do.
       </p>
+      <MainButton disabled={asking} onClick={ask}>{asking ? "Reading the ground under you…" : "Share my location"}</MainButton>
+      <p style={small}>Your reports show the town, never the exact spot.</p>
     </div>
   );
 }
 
 /* ─── Filing a report (first visit, or a return) ────────────────── */
 
-function Report({ photo, neighbour, onFiled, onCancel }) {
+function Report({ photo, neighbour, askLocation = true, onFiled, onCancel }) {
   const returning = Boolean(neighbour);
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
@@ -114,10 +157,10 @@ function Report({ photo, neighbour, onFiled, onCancel }) {
   useEffect(() => {
     window.scrollTo(0, 0); // the button that opened this was further down the page
     let on = true;
-    reading.current ||= readStamp().catch(() => null);
+    reading.current ||= askLocation ? readStamp().catch(() => null) : Promise.resolve(null);
     reading.current.then((s) => on && setStamp(s));
     return () => { on = false; };
-  }, []);
+  }, [askLocation]);
 
   async function file() {
     setSaving(true);
@@ -208,7 +251,7 @@ export function NeighbourCard({ neighbour, onChange }) {
     <div className="bhumi-rise" style={card}>
       <img src={latest.photo} alt={name} style={{ width: "100%", maxHeight: 300, objectFit: "cover", display: "block" }} />
       <div style={{ padding: "18px 20px 14px" }}>
-        <div style={kicker}>{visits.length === 1 ? "You've met" : `${visits.length} visits`}</div>
+        <div style={kicker}>{visits.length === 1 ? "From your first walk" : `${visits.length} visits`}</div>
         <h1 className="bhumi-display" style={{ fontSize: 25, lineHeight: 1.2, color: "#1C1710", margin: "6px 0 6px" }}>{name}</h1>
         <div style={{ fontSize: 12.5, color: "#8A8678", lineHeight: 1.5 }}>{stampLine(latest)}</div>
         {latest.note && <p style={{ fontSize: 14.5, color: "#4A483A", lineHeight: 1.55, margin: "10px 0 0" }}>{latest.note}</p>}
@@ -224,7 +267,7 @@ export function NeighbourCard({ neighbour, onChange }) {
         <ShareButton key={latest.at} neighbour={neighbour} visit={latest} />
 
         <div style={{ borderTop: "1px solid #F2F0E8", marginTop: 16, paddingTop: 16 }}>
-          <div className="bhumi-display" style={{ fontSize: 17, color: "#1C1710", marginBottom: 6 }}>Next: go back to {name}</div>
+          <div className="bhumi-display" style={{ fontSize: 17, color: "#1C1710", marginBottom: 6 }}>Next: walk back to {name}</div>
           <p style={{ fontSize: 14.5, lineHeight: 1.6, color: "#4A483A", margin: "0 0 14px" }}>{next.text}</p>
           <PhotoButton onPhoto={setPhoto}>I'm back. Take its photo</PhotoButton>
         </div>

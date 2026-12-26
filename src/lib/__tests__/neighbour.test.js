@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { stampLine, shareText, daysBetween, nextStep, readStamp, saveVisit } from "../neighbour.js";
+import {
+  stampLine, shareText, daysBetween, nextStep, readHere, readStamp, saveVisit,
+  conditionsLine, cautions, saveWalk, loadWalk, endWalk,
+} from "../neighbour.js";
+import fx from "./fixtures/open-meteo-2026-11-26.json";
 
 // Local time on purpose: the app shows and counts days in the phone's zone.
 const at = (d, h = 14, m = 5) => new Date(2026, 11, d, h, m).getTime();
@@ -21,7 +25,7 @@ describe("stamp line", () => {
 describe("shared text", () => {
   const n = { name: "Old Harbour Ivy", visits: [visit(20), visit(26, { note: "Two new leaves." })] };
   it("tells a first meeting from a return", () => {
-    expect(shareText(n, n.visits[0])).toBe("Met a neighbour: Old Harbour Ivy.\n20 Dec 2026, 14:05");
+    expect(shareText(n, n.visits[0])).toBe("Went on a walk and met Old Harbour Ivy.\n20 Dec 2026, 14:05");
     expect(shareText(n, n.visits[1])).toBe("Went back to Old Harbour Ivy.\nTwo new leaves.\n26 Dec 2026, 14:05");
   });
 });
@@ -38,6 +42,65 @@ describe("next step", () => {
     expect(nextStep(n, at(20, 18))).toMatchObject({ text: expect.stringMatching(/^Tomorrow, or whenever you next pass\./) });
     expect(nextStep(n, at(21))).toMatchObject({ text: expect.stringMatching(/^You were last there yesterday\./) });
     expect(nextStep(n, at(26)).text).toMatch(/^You were last there 6 days ago\./);
+  });
+});
+
+describe("the walk's briefing", () => {
+  const calm = { place: "Arbroath", weather: "clear", air: "fair", gustKmh: 20, isDark: false, sunset: "2026-12-26T15:39" };
+
+  it("says what it's like out, by day and after dark", () => {
+    expect(conditionsLine(calm)).toBe("Arbroath · clear · air fair · sun sets 15:39");
+    expect(conditionsLine({ ...calm, isDark: true })).toBe("Arbroath · clear · air fair · dark now");
+  });
+  it("says nothing it doesn't know", () => {
+    expect(conditionsLine(null)).toBe("");
+    expect(conditionsLine({ place: "Arbroath", weather: null, air: null, gustKmh: null, isDark: null, sunset: null })).toBe("Arbroath");
+    expect(cautions(null)).toEqual([]);
+    expect(cautions({ weather: null, gustKmh: null, isDark: null })).toEqual([]);
+  });
+  it("warns about dark, strong gusts and thunder, and only then", () => {
+    expect(cautions(calm)).toEqual([]);
+    expect(cautions({ ...calm, isDark: true })).toEqual([expect.stringMatching(/lit streets/)]);
+    expect(cautions({ ...calm, gustKmh: 64.8 })).toEqual([expect.stringMatching(/gusting to 65 km\/h/)]);
+    expect(cautions({ ...calm, weather: "thunderstorm", gustKmh: 80, isDark: true })).toHaveLength(3);
+  });
+  it("never calls freezing rain, or a code it doesn't know, clear", async () => {
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok) => ok({ coords: { latitude: 56.5596, longitude: -2.5867 } }) } });
+    const withCode = (weather_code) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ ...fx.forecast, current: { ...fx.forecast.current, weather_code } }) })));
+    withCode(67);
+    const icy = await readHere();
+    expect(icy.weather).toBe("freezing rain");
+    expect(cautions(icy)[0]).toMatch(/may be ice/);
+    withCode(1234);
+    expect((await readHere()).weather).toBeNull();
+  });
+  it("reads the real Arbroath evening: dark, with gusts worth a warning", async () => {
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: (ok) => ok({ coords: { latitude: 56.5596, longitude: -2.5867 } }) } });
+    vi.stubGlobal("fetch", vi.fn(async (u) => ({ ok: true, json: async () =>
+      String(u).includes("bigdatacloud") ? { countryCode: "GB", city: "Arbroath" } : String(u).includes("air-quality") ? fx.air : fx.forecast })));
+    const here = await readHere();
+    expect(conditionsLine(here)).toBe("Arbroath · overcast · air fair · dark now");
+    expect(cautions(here)).toHaveLength(2);
+    expect(here).not.toHaveProperty("lat"); // the exact spot is never kept
+  });
+});
+
+describe("a walk in progress", () => {
+  const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
+
+  it("is remembered if the phone closes the app, for three hours", () => {
+    vi.stubGlobal("localStorage", store());
+    expect(loadWalk()).toBeNull();
+    saveWalk({ place: "Arbroath" }, 1000);
+    expect(loadWalk(1000 + 2 * 3600e3)).toEqual({ at: 1000, here: { place: "Arbroath" } });
+    expect(loadWalk(1000 + 3 * 3600e3)).toBeNull();
+  });
+  it("remembers a refusal too, so it doesn't ask again mid-walk, and ends when filed", () => {
+    vi.stubGlobal("localStorage", store());
+    saveWalk(null, 1000);
+    expect(loadWalk(2000)).toEqual({ at: 1000, here: null });
+    endWalk();
+    expect(loadWalk(2000)).toBeNull();
   });
 });
 

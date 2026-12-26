@@ -1,8 +1,8 @@
 /* ════════════════════════════════════════════════════════════════
    NEIGHBOUR — the first mission, and what grows from it.
-   Bhoomee starts by giving you one thing to do: meet one rooted living
-   thing near you. Rooted, so it is still there next time; every later
-   visit adds to the same record.
+   Bhoomee asks where you are, then the first mission is always the
+   same: go on a walk. You bring back one rooted living thing. Rooted,
+   so it is still there next time; every later visit adds to its record.
 
    Kept on this device only (IndexedDB: photos outgrow localStorage).
 ═══════════════════════════════════════════════════════════════════ */
@@ -63,11 +63,12 @@ export async function forgetNeighbour() {
   await transact("readwrite", (n, v) => { n.clear(); v.clear(); });
 }
 
-/* ─── STAMP: where and in what conditions a report was filed ────── */
+/* ─── HERE: where you are, and what it's like out ───────────────── */
 
-// Every field is measured or null; nothing is guessed.
-export async function readStamp() {
-  const { lat, lon } = await getPosition({ timeout: 8000 });
+// Asks for location. Rejects if it's refused; otherwise every field is
+// measured or null. Coordinates are used for the lookups and not kept.
+export async function readHere() {
+  const { lat, lon } = await getPosition();
   const [place, weather, air] = await Promise.all([
     reverseGeocode(lat, lon),
     fetchWeather(lat, lon),
@@ -77,7 +78,60 @@ export async function readStamp() {
     place: place.countryCode ? place.label : null, // no country = the lookup failed
     weather: weather.weatherText,
     air: air?.band || null,
+    gustKmh: weather.gustKmh,
+    isDark: weather.isDark,
+    sunset: weather.sunset, // local clock time at the place, "2026-12-26T15:39"
   };
+}
+
+// The part of it that goes on a report.
+export async function readStamp() {
+  const { place, weather, air } = await readHere();
+  return { place, weather, air };
+}
+
+export function conditionsLine(here) {
+  if (!here) return "";
+  const light = here.isDark ? "dark now" : here.isDark === false && here.sunset && `sun sets ${here.sunset.slice(11, 16)}`;
+  return [here.place, here.weather, here.air && `air ${here.air}`, light].filter(Boolean).join(" · ");
+}
+
+// The walk is always the mission, so real hazards are said out loud
+// instead of swapping it for something else.
+export function cautions(here) {
+  if (!here) return [];
+  return [
+    /thunder/i.test(here.weather || "") && "There's thunder about. Wait for it to pass before you go.",
+    /freezing (rain|drizzle)/i.test(here.weather || "") && "It's raining and freezing, so the ground may be ice. Wait for it to pass.",
+    here.gustKmh >= 60 && `The wind is gusting to ${Math.round(here.gustKmh)} km/h. Keep away from trees, cliffs and the sea, or wait for it to drop.`,
+    here.isDark && "It's dark. Stay on lit streets, away from the water's edge.",
+  ].filter(Boolean);
+}
+
+/* ─── THE WALK IN PROGRESS ──────────────────────────────────────── */
+
+// iPhones often close the app while it's in your pocket. Remembering the
+// walk means coming back to it, not being asked for location again.
+const WALK_KEY = "bhoomee_first_walk";
+const WALK_TTL_MS = 3 * 3600 * 1000; // after this the light and weather are out of date
+
+export function saveWalk(here, now = Date.now()) {
+  const walk = { at: now, here };
+  try { localStorage.setItem(WALK_KEY, JSON.stringify(walk)); } catch { /* blocked: it lasts until the app closes */ }
+  return walk;
+}
+
+export function loadWalk(now = Date.now()) {
+  try {
+    const walk = JSON.parse(localStorage.getItem(WALK_KEY));
+    return walk && now - walk.at < WALK_TTL_MS ? walk : null;
+  } catch {
+    return null;
+  }
+}
+
+export function endWalk() {
+  try { localStorage.removeItem(WALK_KEY); } catch { /* nothing stored */ }
 }
 
 const day = (at) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -90,7 +144,7 @@ export function stampLine({ at, stamp }) {
 export function shareText(neighbour, visit) {
   const first = visit.at === neighbour.visits[0].at;
   return [
-    first ? `Met a neighbour: ${neighbour.name}.` : `Went back to ${neighbour.name}.`,
+    first ? `Went on a walk and met ${neighbour.name}.` : `Went back to ${neighbour.name}.`,
     visit.note,
     stampLine(visit),
   ].filter(Boolean).join("\n");

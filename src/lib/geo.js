@@ -90,8 +90,10 @@ const WEATHER_CODE_TEXT = {
   0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast",
   45: "fog", 48: "freezing fog",
   51: "light drizzle", 53: "drizzle", 55: "heavy drizzle",
+  56: "light freezing drizzle", 57: "freezing drizzle",
   61: "light rain", 63: "rain", 65: "heavy rain",
-  71: "light snow", 73: "snow", 75: "heavy snow",
+  66: "light freezing rain", 67: "freezing rain",
+  71: "light snow", 73: "snow", 75: "heavy snow", 77: "snow grains",
   80: "rain showers", 81: "rain showers", 82: "violent rain showers",
   85: "snow showers", 86: "heavy snow showers",
   95: "thunderstorm", 96: "thunderstorm with hail", 99: "severe thunderstorm with hail",
@@ -130,7 +132,7 @@ export async function fetchWeather(lat, lon) {
         `&hourly=precipitation&past_hours=24&forecast_hours=1&timezone=auto`
     );
     const code = d?.current?.weather_code;
-    const weatherText = WEATHER_CODE_TEXT[code] || "clear";
+    const weatherText = WEATHER_CODE_TEXT[code] || null;
     const wetNow = /rain|drizzle|snow|fog|storm|thunder/i.test(weatherText);
     const dir = compassOf(d?.current?.wind_direction_10m);
     const today = 0;

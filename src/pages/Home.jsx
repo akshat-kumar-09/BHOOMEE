@@ -66,7 +66,7 @@ export default function Home() {
 
   const domains = pack ? groupByDomain(pack.missions) : [];
 
-  // One thing first. The place missions wait until it's done.
+  // One thing first: a walk. The place missions wait until it's done.
   if (!neighbour) {
     return (
       <div className="bhumi-page">
