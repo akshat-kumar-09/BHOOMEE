@@ -306,12 +306,19 @@ function waterForm(tags = {}) {
   return "lake";
 }
 
+// Piped or built over: on the map, but nobody can stand beside it. Town
+// burns are often like this (several stretches of the Brothock in Arbroath).
+function isUnderground(tags = {}) {
+  return Boolean(tags.tunnel && tags.tunnel !== "no") || tags.covered === "yes" || tags.location === "underground";
+}
+
 // Nearest element by true distance to its geometry (the old version
 // measured to each way's *centre*, which for a long coastline or river
 // can be kilometres from the bit that's actually next to you).
 export function nearestWaterFromOverpass(lat, lon, elements) {
   let best = null;
   for (const el of elements || []) {
+    if (isUnderground(el.tags)) continue;
     const dist = distanceToPolylineM(lat, lon, el.geometry);
     if (!Number.isFinite(dist)) continue;
     if (!best || dist < best.distance_m) {
@@ -321,7 +328,7 @@ export function nearestWaterFromOverpass(lat, lon, elements) {
   return best;
 }
 
-const CACHE_PREFIX = "bhoomee_water_v2:";
+const CACHE_PREFIX = "bhoomee_water_v3:"; // bump when the meaning of a cached value changes
 const CACHE_TTL_MS = 30 * 24 * 3600 * 1000;
 const cacheKey = (lat, lon) => `${CACHE_PREFIX}${lat.toFixed(3)},${lon.toFixed(3)}`; // ~110 m cell
 

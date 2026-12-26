@@ -160,6 +160,17 @@ describe("named water from OpenStreetMap", () => {
     });
   });
 
+  it("skips stretches that run underground, however close", () => {
+    // Real tags from the Brothock in central Arbroath.
+    const elements = [
+      { tags: { waterway: "river", name: "Brothock Water", tunnel: "culvert", layer: "-1" }, geometry: lineNorth(20) },
+      { tags: { waterway: "river", name: "Brothock Water", tunnel: "yes" }, geometry: lineNorth(60) },
+      { tags: { waterway: "river", name: "Brothock Water" }, geometry: lineNorth(300) },
+    ];
+    expect(nearestWaterFromOverpass(ARBROATH.lat, ARBROATH.lon, elements)).toMatchObject({ distance_m: 300 });
+    expect(nearestWaterFromOverpass(ARBROATH.lat, ARBROATH.lon, elements.slice(0, 2))).toBeNull();
+  });
+
   it("falls back to the next server when one is down, then caches", async () => {
     const elements = [{ tags: { waterway: "river", name: "Brothock Water" }, geometry: lineNorth(300) }];
     const fetch = vi.fn((url) => (url === OVERPASS_ENDPOINTS[0] ? text("# 502 Gateway Timeout", 502) : json({ elements })));

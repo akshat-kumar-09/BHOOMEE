@@ -128,6 +128,13 @@ describe("safety: dark gating", () => {
     expect(p.missions.filter((m) => m.daylightOnly)).toEqual([]);
   });
 
+  it("a one-day pack built after dark never mentions looking at the water", () => {
+    for (const body of Object.values(BODIES)) {
+      const p = generatePack({ coords: COORDS, date: DATE, trip: { days: 1, minutesPerDay: 45, companion: "solo" }, body, liveState: liveState("night", null) });
+      expect(p.missions.map((m) => m.task).filter((t) => /spray|ripples|surface of the water|the ridge/.test(t))).toEqual([]);
+    }
+  });
+
   it("the same pack in daylight leads with the water", () => {
     expect(pack("midday", 1).missions[0].domain).toBe("Water");
   });

@@ -74,12 +74,15 @@ const SLOTS = {
 
   wind_direction: (ctx) => ctx.body.wind_pattern || "moving in off the open ground",
 
-  wind_visible_candidate: (ctx) =>
-    ({ coastal: "spray, a flag, the surface of the water",
+  wind_visible_candidate: (ctx) => {
+    // After dark: only things you can see from a lit street, never the water's edge.
+    if (ctx.senses.is_dark) return "a flag, a swaying branch, litter crossing a pool of streetlight";
+    return ({ coastal: "spray, a flag, the surface of the water",
        river:   "leaves, ripples on the water, someone's hair",
        desert:  "dust, a loose bag, the shimmer of heat",
        upland:  "cloud tearing over the ridge, grass laid flat",
-       urban:   "litter, steam from a vent, a swaying branch" }[ctx.kind]),
+       urban:   "litter, steam from a vent, a swaying branch" }[ctx.kind]);
+  },
 
   // Jane's poetic name for the water (framing only).
   local_water_form: (ctx) => {
