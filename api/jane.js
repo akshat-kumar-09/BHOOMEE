@@ -9,6 +9,8 @@
    Runs on the Node.js runtime. */
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
+// claude-sonnet-4-5 was retired on 30 Nov 2026, which broke Jane.
+const DEFAULT_MODEL = "claude-sonnet-5-5";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -23,7 +25,10 @@ export default async function handler(req, res) {
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
-    const { system, messages, model = "claude-sonnet-4-5", max_tokens = 800 } = body;
+    const { system, messages, max_tokens = 2000 } = body;
+    // JANE_MODEL (Vercel env) lets you swap models without a redeploy of the
+    // frontend — e.g. when Anthropic retires the current one.
+    const model = process.env.JANE_MODEL || body.model || DEFAULT_MODEL;
 
     if (!Array.isArray(messages) || messages.length === 0) {
       return res.status(400).json({ error: "messages array is required" });
@@ -36,17 +41,25 @@ export default async function handler(req, res) {
         "x-api-key": key,
         "anthropic-version": "2023-06-01",
       },
-      body: JSON.stringify({ model, max_tokens, system, messages }),
+      // Low effort keeps Jane's short, chatty replies fast — Sonnet 5.5
+      // thinks by default and that thinking counts against max_tokens.
+      body: JSON.stringify({ model, max_tokens, system, messages, output_config: { effort: "low" } }),
     });
 
     if (!upstream.ok) {
       const detail = await upstream.text();
+      console.error("[jane] Anthropic error", upstream.status, detail);
       return res.status(upstream.status).json({ error: "Anthropic error", detail });
     }
 
     const data = await upstream.json();
-    const text = (data.content || []).find((b) => b.type === "text")?.text || "";
-    return res.status(200).json({ text });
+    const text = (data.content || [])
+      .filter((b) => b.type === "text")
+      .map((b) => b.text)
+      .join("")
+      .trim();
+    if (!text) console.warn("[jane] empty reply, stop_reason:", data.stop_reason);
+    return res.status(200).json({ text, stop_reason: data.stop_reason });
   } catch (e) {
     return res.status(500).json({ error: "Proxy failure", detail: String(e) });
   }

@@ -17,8 +17,13 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
-const MODEL = "claude-sonnet-4-5";
-const MAX_TOKENS = 800;
+// claude-sonnet-4-5 was retired by Anthropic on 30 Nov 2026 — every call
+// failed after that, so Jane fell back to "listening to the wind".
+const MODEL = "claude-sonnet-5-5";
+// Sonnet 5.5 thinks before answering and that counts against max_tokens,
+// so leave headroom or replies can come back empty.
+const MAX_TOKENS = 2000;
+const EFFORT = "low"; // short, fast, chatty replies
 
 // Jane's character, spliced into every system prompt below. Register: Krishna,
 // not customer service — the smartest rule-breaker in the room, who finds the
@@ -46,16 +51,20 @@ export const janeIsLive = () => Boolean(API_KEY) || PROXY;
 async function complete({ system, messages, maxTokens = MAX_TOKENS }) {
   const anthropic = getClient();
   if (anthropic) {
-    const res = await anthropic.messages.create({ model: MODEL, max_tokens: maxTokens, system, messages });
+    const res = await anthropic.messages.create({ model: MODEL, max_tokens: maxTokens, system, messages: lean(messages), output_config: { effort: EFFORT } });
     return textOf(res);
   }
   // Serverless proxy (production). Key stays on the server.
   const res = await fetch("/api/jane", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system, messages, model: MODEL, max_tokens: maxTokens }),
+    body: JSON.stringify({ system, messages: lean(messages), model: MODEL, max_tokens: maxTokens }),
   });
-  if (!res.ok) throw new Error(`Jane proxy responded ${res.status}`);
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    console.error(`[jane] proxy responded ${res.status}`, detail);
+    throw new Error(`Jane proxy responded ${res.status}`);
+  }
   const data = await res.json();
   return data.text || "";
 }
@@ -88,7 +97,8 @@ export async function askJane({ question, city, profile, scope = "local" }) {
   if (!janeIsLive()) return mockAskJane(q, city, scope);
   try {
     return (await complete({ system, messages: [{ role: "user", content: q }] })) || "Jane is out by the river. Try again shortly.";
-  } catch {
+  } catch (e) {
+    console.error("[jane]", e);
     return "Jane is listening to the wind. Ask again in a moment.";
   }
 }
@@ -133,7 +143,8 @@ export async function playgroundReply({ history, city, profile }) {
   if (!janeIsLive()) return mockPlayground(history, cityName);
   try {
     return (await complete({ system, messages })) || "Jane lost the thread for a second. Say that again?";
-  } catch {
+  } catch (e) {
+    console.error("[jane]", e);
     return "Jane is listening to the wind. Try that again in a moment.";
   }
 }
@@ -156,7 +167,8 @@ export async function coachJane({ history, step, cityName, profile }) {
   if (!janeIsLive()) return mockCoach(history, step);
   try {
     return (await complete({ system, messages })) || "Lost you for a second — what are you looking at right now?";
-  } catch {
+  } catch (e) {
+    console.error("[jane]", e);
     return "Jane is listening to the wind. Try that again in a moment.";
   }
 }
@@ -195,8 +207,9 @@ export async function coordinateJane({ pipelineTitle, crew, steps, clock, remain
 
   if (!janeIsLive()) return mockCoordinate({ crew, steps, me });
   try {
-    return (await complete({ system, messages: [{ role: "user", content }], maxTokens: 400 })) || mockCoordinate({ crew, steps, me });
-  } catch {
+    return (await complete({ system, messages: [{ role: "user", content }], maxTokens: 1000 })) || mockCoordinate({ crew, steps, me });
+  } catch (e) {
+    console.error("[jane]", e);
     return mockCoordinate({ crew, steps, me });
   }
 }
@@ -270,7 +283,26 @@ function extractBalancedObject(text, startIdx) {
 // ─── Helpers ───────────────────────────────────────────────────────
 
 function textOf(res) {
-  return res?.content?.find((b) => b.type === "text")?.text || "";
+  return (res?.content || [])
+    .filter((b) => b.type === "text")
+    .map((b) => b.text)
+    .join("")
+    .trim();
+}
+
+// Only the latest user turn keeps its photos. Re-sending every photo from
+// earlier in the chat on each turn quickly blows past Vercel's 4.5 MB
+// request limit (a 413, which looked like Jane going silent).
+function lean(messages) {
+  const lastUser = messages.map((m) => m.role).lastIndexOf("user");
+  return messages.map((m, i) => {
+    if (i === lastUser || !Array.isArray(m.content)) return m;
+    const imgs = m.content.filter((b) => b.type === "image").length;
+    if (!imgs) return m;
+    const text = m.content.filter((b) => b.type === "text").map((b) => b.text).join(" ");
+    const note = `[${imgs === 1 ? "a photo" : `${imgs} photos`} shared earlier]`;
+    return { ...m, content: text ? `${note} ${text}` : note };
+  });
 }
 
 // ─── In-character mocks (used when no key and no proxy) ───────────
