@@ -119,6 +119,10 @@ function TeamSection({ team }) {
 
   return (
     <div style={{ background: "#FFFFFF", border: "1px solid #ECEAE1", borderRadius: 14, padding: "16px 18px", marginBottom: 28 }}>
+      {team.syncFailed && (
+        <div role="alert" style={{ fontSize: 13, color: "#9A6A1A", lineHeight: 1.5, marginBottom: 14 }}>Team sync is down. Nothing is being shared right now.</div>
+      )}
+
       {/* Your name */}
       <div style={{ fontSize: 12, color: "#9A968A", marginBottom: 7 }}>Your name on the team</div>
       <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>

@@ -49,7 +49,7 @@ This is how you and a teammate work together on the deployed app:
 
 1. **Create a Firebase project** at <https://console.firebase.google.com> → *Add project*.
 2. **Add a Web App** (the `</>` icon) and copy the `firebaseConfig` values.
-3. **Enable Firestore** → *Build → Firestore Database → Create database* → *Start in test mode* (fine for a private trial; tighten rules later).
+3. **Enable Firestore** → *Build → Firestore Database → Create database* → *Production mode*, then paste [`firestore.rules`](firestore.rules) into the **Rules** tab and **Publish**. Don't use test mode: it locks everyone out after 30 days.
 4. Put the 6 `VITE_FIREBASE_*` values into Vercel's env vars (and `.env` for local). Optionally set a private `VITE_TEAM_ID`.
 5. Deploy. **Both phones open the same URL** — they auto-join the same team. Set your name on the **You** tab; you'll see each other online, and completed steps sync live with a "✓ done by …" label.
    - To use a one-off private room, share a link with `?team=your-secret-code` — both phones open that exact link.

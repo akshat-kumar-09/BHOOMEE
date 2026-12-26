@@ -73,6 +73,7 @@ export function AppProvider({ children }) {
   const [communityPipelines, setCommunityPipelines] = useState({}); // { [cityId]: [pipe] }
   const [proposals, setProposals] = useState([]);
   const [members, setMembers] = useState({});
+  const [syncFailed, setSyncFailed] = useState(false); // the database refused us
 
   const userId = useRef(readUserId());
   const [name, setNameState] = useState(readName());
@@ -107,12 +108,16 @@ export function AppProvider({ children }) {
     setDoc(ref, { members: { [userId.current]: { name: displayName, at: Date.now() } } }, { merge: true }).catch(() => {});
 
     const unsub = onSnapshot(ref, (snap) => {
+      setSyncFailed(false);
       const d = snap.data() || {};
       setCompleted(d.completed || {});
       setCompletedBy(d.completedBy || {});
       setCommunityPipelines(d.community || {});
       setProposals(d.proposals || []);
       setMembers(d.members || {});
+    }, (err) => {
+      console.warn("[Bhoomee] Team sync stopped:", err.code);
+      setSyncFailed(true);
     });
 
     const beat = setInterval(() => {
@@ -214,6 +219,7 @@ export function AppProvider({ children }) {
     // team
     team: {
       shared: SHARED,
+      syncFailed,
       teamId: TEAM_ID,
       userId: userId.current,
       name,
