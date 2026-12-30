@@ -194,8 +194,10 @@ The frontend parses these blocks and adds them to the pipeline draft card. Other
 
 Voice rules: witty, specific, never preachy, never generic, never emoji-stuffed. Anchored to one real action — and when a loophole beats the straight path, take the loophole. ${profileLine(profile)}`;
 
-export async function playgroundReply({ history, city, profile }) {
-  const cityName = city?.name || "your city";
+// `place` is where they last walked. It wins over the city picked in the app,
+// which is often not where they are.
+export async function playgroundReply({ history, city, place, profile }) {
+  const cityName = place || city?.name || "your city";
   const system = PLAYGROUND_SYSTEM(cityName, profile);
   const messages = (history || [])
     .filter((m) => m.role === "user" || m.role === "assistant")

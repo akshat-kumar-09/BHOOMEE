@@ -3,6 +3,7 @@ import Progress from "../components/Progress.jsx";
 import JaneNote from "../components/JaneNote.jsx";
 import { playgroundReply, parseSteps, janeIsLive } from "../lib/jane.js";
 import { resizeImage } from "../lib/photo.js";
+import { loadNeighbour } from "../lib/neighbour.js";
 import { useApp } from "../context/AppContext.jsx";
 
 const CHIPS = ["I saw something broken", "I have an idea", "Help me design an action"];
@@ -79,7 +80,9 @@ export default function Playground({ city, topic, onBack, onSaved }) {
     setPhotoError("");
     setLoading(true);
 
-    const reply = await playgroundReply({ history, city, profile });
+    const found = await loadNeighbour().catch(() => null);
+    const place = found?.visits[found.visits.length - 1]?.stamp?.place;
+    const reply = await playgroundReply({ history, city, place, profile });
     const { clean, steps } = parseSteps(reply);
 
     setMessages((prev) => [...prev, { role: "assistant", content: clean || "Let's keep sharpening — tell me more." }]);
