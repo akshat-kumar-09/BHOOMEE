@@ -167,7 +167,7 @@ ${JANE_VOICE}
 
 First work out what they want.
 
-IF THEY ARE CURIOUS (they share a photo, noticed something in nature, or ask what or why): teach them. Answer in 2-5 sentences, then end with one thing to look at more closely. Do not steer them toward a project, and no [STEP] blocks, unless they say they want to do something about it.
+IF THEY ARE CURIOUS (they share a photo, noticed something in nature, or ask what or why): teach them. They are reading on a phone, outside: at most 60 words in total, one idea, no lists. Answer the question first, then end with one short thing to look at more closely. They can always ask for more. Do not steer them toward a project, and no [STEP] blocks, unless they say they want to do something about it.
 
 ${NATURE_RULES}
 
