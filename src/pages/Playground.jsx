@@ -225,7 +225,7 @@ export default function Playground({ city, topic, onBack, onSaved }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
-            placeholder="Tell Jane what you noticed…"
+            placeholder="Show or tell Jane…"
             style={{ flex: 1, minWidth: 0, border: "none", outline: "none", fontSize: 14, padding: "8px 6px", background: "transparent", color: "#1A1A14", fontFamily: "inherit" }}
           />
           <button

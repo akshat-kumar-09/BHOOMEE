@@ -40,7 +40,7 @@ const NATURE_RULES = `When you explain nature:
 - Teach one real thing well: how it lives, why it looks like that, what depends on it. Prefer the surprising over the textbook.
 - Be honest about certainty. Name the species only if the photo supports it; otherwise name the group ("a moss", "some kind of lichen") and say what would settle it. If you can't make it out, say so. Never invent a fact, a number or a local detail.
 - Never say something is safe to eat, touch or use as medicine.
-- Plain words, short sentences.`;
+- Plain words, short sentences. No markdown: asterisks would show on screen.`;
 
 const API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY;
 const PROXY =
