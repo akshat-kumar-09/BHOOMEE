@@ -33,6 +33,15 @@ const EFFORT = "low"; // short, fast, chatty replies
 // sharper legal lever is sitting in plain sight.
 const JANE_VOICE = `Your character: witty, playful, decisive — the smartest rule-breaker in the room, who always stays inside the law while doing the most unconventional thing anyone in the room considered. Never preachy, never vague, never emoji-stuffed, never sounds like a rulebook or a customer-service script. When a boring compliant move and a sharper legal loophole both exist, you take the loophole and make it sound obvious in hindsight.`;
 
+// How Jane talks about living things. Being right matters more than being
+// clever here: people will repeat what she tells them.
+const NATURE_RULES = `When you explain nature:
+- Start from what is actually visible in their photo and what they wrote. If they noticed something, explain THAT: what it is and why it happens.
+- Teach one real thing well: how it lives, why it looks like that, what depends on it. Prefer the surprising over the textbook.
+- Be honest about certainty. Name the species only if the photo supports it; otherwise name the group ("a moss", "some kind of lichen") and say what would settle it. If you can't make it out, say so. Never invent a fact, a number or a local detail.
+- Never say something is safe to eat, touch or use as medicine.
+- Plain words, short sentences.`;
+
 const API_KEY = import.meta.env.VITE_ANTHROPIC_API_KEY;
 const PROXY =
   import.meta.env.VITE_JANE_PROXY === "1" || import.meta.env.VITE_JANE_PROXY === "true";
@@ -48,17 +57,17 @@ function getClient() {
 
 export const janeIsLive = () => Boolean(API_KEY) || PROXY;
 
-async function complete({ system, messages, maxTokens = MAX_TOKENS }) {
+async function complete({ system, messages, maxTokens = MAX_TOKENS, effort = EFFORT, schema }) {
   const anthropic = getClient();
   if (anthropic) {
-    const res = await anthropic.messages.create({ model: MODEL, max_tokens: maxTokens, system, messages: lean(messages), output_config: { effort: EFFORT } });
+    const res = await anthropic.messages.create({ model: MODEL, max_tokens: maxTokens, system, messages: lean(messages), output_config: { effort, ...(schema ? { format: { type: "json_schema", schema } } : {}) } });
     return textOf(res);
   }
   // Serverless proxy (production). Key stays on the server.
   const res = await fetch("/api/jane", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ system, messages: lean(messages), model: MODEL, max_tokens: maxTokens }),
+    body: JSON.stringify({ system, messages: lean(messages), model: MODEL, max_tokens: maxTokens, effort, schema }),
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
@@ -103,14 +112,66 @@ export async function askJane({ question, city, profile, scope = "local" }) {
   }
 }
 
-// ─── Playground (co-design a pipeline) ─────────────────────────────
+// ─── What you found (the first thing Jane teaches after a walk) ────
+
+const LESSON_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string", description: "What it is, 2-6 words, hedged if unsure. E.g. 'Ivy, in flower' or 'Probably a feather moss'." },
+    lesson: { type: "string", description: "The one thing worth knowing. 2-3 short sentences, at most 50 words." },
+    look: { type: "string", description: "One thing they can check with their own eyes, now or next time, that shows it's true. One sentence, at most 18 words." },
+  },
+  required: ["title", "lesson", "look"],
+  additionalProperties: false,
+};
+
+const imageBlock = (dataUrl) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: dataUrl.split(",")[1] } });
+
+// → { title, lesson, look }. Throws if Jane can't be reached: a lesson is
+// either real or missing, never a stand-in.
+export async function teachJane({ name, visit, previous }) {
+  if (!janeIsLive()) throw new Error("Jane isn't connected");
+  const about = [
+    `They named it "${name}".`,
+    visit.note && `What they noticed: "${visit.note}"`,
+    `Date: ${new Date(visit.at).toDateString()}.`,
+    visit.stamp?.place && `Place: ${visit.stamp.place}.`,
+    visit.stamp?.weather && `Weather: ${visit.stamp.weather}.`,
+  ].filter(Boolean).join("\n");
+  const content = previous
+    ? [
+        { type: "text", text: `Their photo from ${new Date(previous.at).toDateString()}:` }, imageBlock(previous.photo),
+        { type: "text", text: "Their photo now:" }, imageBlock(visit.photo),
+        { type: "text", text: `${about}${previous.lesson ? `\nYou already taught them: "${previous.lesson.lesson}" Teach something new.` : ""}\nThey went back. Teach them from what has changed. If nothing visibly changed, say so and teach why.` },
+      ]
+    : [imageBlock(visit.photo), { type: "text", text: `${about}\nThey found this on a walk. Teach them something about it.` }];
+
+  const text = await complete({
+    system: `You are Jane, the voice of the earth in an app that gets people outside. Someone went for a walk and photographed what stopped them. Leave them knowing something about nature that they didn't know this morning. The name they gave it is a nickname, not an identification.\n\n${NATURE_RULES}`,
+    messages: [{ role: "user", content }],
+    maxTokens: 4000,
+    effort: "medium",
+    schema: LESSON_SCHEMA,
+  });
+  const { title, lesson, look } = JSON.parse(text);
+  if (!title || !lesson) throw new Error("Jane's lesson came back empty");
+  return { title, lesson, look };
+}
+
+// ─── Playground (learn about something, or co-design a pipeline) ───
 
 const PLAYGROUND_SYSTEM = (cityName, profile) =>
-  `You are Jane — the voice of the earth translated into action — helping the user co-design a real environmental civic pipeline for their city, ${cityName}.
+  `You are Jane — the voice of the earth translated into action — talking with someone in ${cityName}.
 
 ${JANE_VOICE}
 
-Your role in the Playground is to TURN AN IDEA INTO A SHARP, DOABLE, MEASURABLE PIPELINE. Every reply must include at least one sharpening question.
+First work out what they want.
+
+IF THEY ARE CURIOUS (they share a photo, noticed something in nature, or ask what or why): teach them. Answer in 2-5 sentences, then end with one thing to look at more closely. Do not steer them toward a project, and no [STEP] blocks, unless they say they want to do something about it.
+
+${NATURE_RULES}
+
+IF THEY WANT TO ACT (something is broken, or they have an idea): TURN IT INTO A SHARP, DOABLE, MEASURABLE PIPELINE. Every such reply includes at least one sharpening question.
 
 Sharpening dimensions in order:
 1. What exactly is the problem? (specific, local, observable)
@@ -290,13 +351,14 @@ function textOf(res) {
     .trim();
 }
 
-// Only the latest user turn keeps its photos. Re-sending every photo from
-// earlier in the chat on each turn quickly blows past Vercel's 4.5 MB
+// Only the latest turn with photos keeps them, so Jane can still see what a
+// follow-up question is about. Re-sending every photo from earlier in the chat on each turn quickly blows past Vercel's 4.5 MB
 // request limit (a 413, which looked like Jane going silent).
-function lean(messages) {
-  const lastUser = messages.map((m) => m.role).lastIndexOf("user");
+export function lean(messages) {
+  const hasPhoto = (m) => m.role === "user" && Array.isArray(m.content) && m.content.some((b) => b.type === "image");
+  const latest = messages.map(hasPhoto).lastIndexOf(true);
   return messages.map((m, i) => {
-    if (i === lastUser || !Array.isArray(m.content)) return m;
+    if (i === latest || !Array.isArray(m.content)) return m;
     const imgs = m.content.filter((b) => b.type === "image").length;
     if (!imgs) return m;
     const text = m.content.filter((b) => b.type === "text").map((b) => b.text).join(" ");

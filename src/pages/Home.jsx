@@ -25,7 +25,7 @@ function groupByDomain(missions) {
   return Object.entries(map).map(([domain, steps]) => ({ domain, steps }));
 }
 
-export default function Home() {
+export default function Home({ onAskJane }) {
   const { neighbour, refresh: refreshNeighbour } = useNeighbour();
   const { todayPack, setTodayPack, completed, toggleStep } = useApp();
   const [state, setState] = useState(todayPack ? "ready" : "idle"); // idle | working | ready | notEurope | error
@@ -81,7 +81,7 @@ export default function Home() {
     <div className="bhumi-page">
       <BrandHeader subtitle={pack ? `${pack.place_label} · your ground, right now` : "Your ground, right now"} />
 
-      <NeighbourCard neighbour={neighbour} onChange={refreshNeighbour} />
+      <NeighbourCard neighbour={neighbour} onChange={refreshNeighbour} onAskJane={onAskJane} />
       <h2 className="bhumi-display" style={{ fontSize: 18, color: "#1C1710", margin: "30px 0 12px" }}>More around you</h2>
 
       {coords && state === "ready" && <LocationMap lat={coords.lat} lon={coords.lon} />}

@@ -11,6 +11,12 @@ import { CITIES, USER_CITY } from "./data/cities.js";
 function Shell() {
   const { cityId } = useApp();
   const [page, setPage] = useState("home");
+  const [topic, setTopic] = useState(null); // something found on a walk, to talk about
+
+  const askJane = (name, visit, lesson) => {
+    setTopic({ at: Date.now(), name, visit, lesson });
+    setPage("playground");
+  };
 
   const city = CITIES.find((c) => c.id === (cityId || USER_CITY));
 
@@ -31,7 +37,7 @@ function Shell() {
         {/* Home / Global / You remount on switch for the 250ms cross-fade.
             Playground stays mounted (display toggle) to preserve the
             conversation and draft as the user tabs away and back. */}
-        {page === "home" && <Home key="home" />}
+        {page === "home" && <Home key="home" onAskJane={askJane} />}
         {page === "global" && <Global key="global" />}
         {page === "library" && <Library key="library" />}
         {page === "you" && <You key="you" />}
@@ -39,6 +45,7 @@ function Shell() {
         <div style={{ display: page === "playground" ? "block" : "none" }}>
           <Playground
             city={city}
+            topic={topic}
             onBack={() => setPage("home")}
             onSaved={() => setPage("home")}
           />

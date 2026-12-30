@@ -6,8 +6,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import GroundCard, { GroundLine, GroundButton } from "./GroundCard.jsx";
 import { resizeImage, reportImage } from "../lib/photo.js";
+import { teachJane } from "../lib/jane.js";
 import {
-  loadNeighbour, saveVisit, forgetNeighbour, readHere, readStamp, conditionsLine, cautions,
+  loadNeighbour, saveVisit, saveLesson, forgetNeighbour, readHere, readStamp, conditionsLine, cautions,
   saveWalk, stepOutside, loadWalk, endWalk, stampLine, shareText, nextStep,
 } from "../lib/neighbour.js";
 
@@ -42,7 +43,7 @@ function Problem({ children }) {
 }
 
 /* Opens the camera / photo picker and hands back a downscaled photo. */
-function PhotoButton({ onPhoto, children }) {
+function PhotoButton({ onPhoto, quietly, children }) {
   const input = useRef(null);
   const [error, setError] = useState("");
   async function picked(e) {
@@ -59,8 +60,10 @@ function PhotoButton({ onPhoto, children }) {
   return (
     <>
       <input ref={input} type="file" accept="image/*,.heic,.heif" onChange={picked} style={{ display: "none" }} />
-      <GroundButton onClick={() => input.current?.click()}>{children}</GroundButton>
-      <Problem>{error}</Problem>
+      {quietly
+        ? <button type="button" onClick={() => input.current?.click()} style={quiet}>{error ? "Try another photo" : children}</button>
+        : <GroundButton onClick={() => input.current?.click()}>{children}</GroundButton>}
+      {!quietly && <Problem>{error}</Problem>}
     </>
   );
 }
@@ -201,10 +204,43 @@ function Shot({ src, alt, caption }) {
 
 /* ─── After the first walk: what you found, and one next step ───── */
 
-export function NeighbourCard({ neighbour, onChange }) {
+/* Jane looks at the photo once and what she taught is kept with it. The
+   map stops a tab switch from asking her twice. */
+const asking = new Map();
+function learn(name, visit, previous) {
+  if (!asking.has(visit.at)) {
+    asking.set(visit.at, teachJane({ name, visit, previous })
+      .then(async (lesson) => { await saveLesson(visit.at, lesson).catch(() => {}); return lesson; })
+      .finally(() => asking.delete(visit.at)));
+  }
+  return asking.get(visit.at);
+}
+
+function useLesson(name, visit, previous) {
+  const [lesson, setLesson] = useState(visit.lesson || null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (visit.lesson) { setLesson(visit.lesson); return; }
+    let on = true;
+    setLesson(null);
+    setFailed(false);
+    learn(name, visit, previous).then(
+      (l) => { visit.lesson = l; if (on) setLesson(l); },
+      (e) => { console.error("[jane]", e); if (on) setFailed(true); },
+    );
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visit.at, attempt]);
+  return { lesson, failed, retry: () => setAttempt((n) => n + 1) };
+}
+
+export function NeighbourCard({ neighbour, onChange, onAskJane }) {
   const [photo, setPhoto] = useState(null);
   const { name, visits } = neighbour;
   const latest = visits[visits.length - 1];
+  const { lesson, failed, retry } = useLesson(name, latest, visits[visits.length - 2]);
+  const next = nextStep(neighbour);
 
   if (photo) {
     return <Report photo={photo} neighbour={neighbour} onFiled={() => { setPhoto(null); onChange(); }} onCancel={() => setPhoto(null)} />;
@@ -233,9 +269,23 @@ export function NeighbourCard({ neighbour, onChange }) {
           </div>
         )}
 
-        <GroundLine style={{ margin: "18px auto 14px" }}>{nextStep(neighbour)}</GroundLine>
-        <PhotoButton onPhoto={setPhoto}>I'm back</PhotoButton>
-        <div style={{ display: "flex", justifyContent: "center", gap: 18, marginTop: 6 }}>
+        <div style={{ borderTop: "1px solid #F2F0E8", margin: "16px 0 18px", paddingTop: 16 }} aria-live="polite">
+          {lesson ? (
+            <div className="bhumi-rise">
+              <p className="bhumi-display" style={{ fontSize: 17, lineHeight: 1.35, color: "#2D6B22", margin: "0 0 8px" }}>{lesson.title}</p>
+              <GroundLine style={{ margin: "0 auto 8px", color: "#4A483A" }}>{lesson.lesson}</GroundLine>
+              {lesson.look && <GroundLine style={{ margin: 0 }}>👀 {lesson.look}</GroundLine>}
+            </div>
+          ) : failed ? (
+            <GroundLine style={{ margin: 0 }}>Jane couldn't look at it. <button type="button" onClick={retry} style={{ ...quiet, padding: 0, color: "#2D6B22", fontWeight: 600 }}>Try again</button></GroundLine>
+          ) : (
+            <GroundLine style={{ margin: 0 }}>Jane is looking closely…</GroundLine>
+          )}
+        </div>
+        <GroundButton onClick={() => onAskJane(name, latest, lesson)}>Ask Jane more</GroundButton>
+        {next && <div style={{ ...small, marginTop: 14 }}>{next}</div>}
+        <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: "0 14px", marginTop: 6 }}>
+          <PhotoButton quietly onPhoto={setPhoto}>I went back</PhotoButton>
           <ShareButton key={latest.at} neighbour={neighbour} visit={latest} />
           <button type="button" onClick={startAgain} style={quiet}>Start again</button>
         </div>

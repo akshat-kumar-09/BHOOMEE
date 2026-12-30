@@ -2,9 +2,12 @@ import { useState, useRef, useEffect } from "react";
 import Progress from "../components/Progress.jsx";
 import JaneNote from "../components/JaneNote.jsx";
 import { playgroundReply, parseSteps, janeIsLive } from "../lib/jane.js";
+import { resizeImage } from "../lib/photo.js";
 import { useApp } from "../context/AppContext.jsx";
 
 const CHIPS = ["I saw something broken", "I have an idea", "Help me design an action"];
+const MAX_PHOTOS = 4;
+const photoBlock = (dataUrl) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: dataUrl.split(",")[1] } });
 const PROMPTS = ["What did you notice today?", "What if everyone on your street…?"];
 const ICONS = ["🌿", "💧", "🌊", "🌡️", "🫁", "🔥", "🌳", "♻️", "🐦", "✦"];
 
@@ -12,10 +15,14 @@ function slug(s) {
   return (s || "draft").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "draft";
 }
 
-export default function Playground({ city, onBack, onSaved }) {
+export default function Playground({ city, topic, onBack, onSaved }) {
   const { profile, savePrivate, shareWithCity, proposeToBhumi, completed, toggleStep } = useApp();
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
+  const [photos, setPhotos] = useState([]); // data URLs waiting to be sent
+  const [photoError, setPhotoError] = useState("");
+  const fileRef = useRef(null);
+  const inputRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [draft, setDraft] = useState(null); // { title, subtitle, icon, color, steps:[] }
   const [confirmPropose, setConfirmPropose] = useState(false);
@@ -31,13 +38,45 @@ export default function Playground({ city, onBack, onSaved }) {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading]);
 
-  const send = async (text) => {
-    const content = (text ?? input).trim();
-    if (!content || loading) return;
-    const userMsg = { role: "user", content };
+  // Opened from something found on a walk: Jane already has the photo and
+  // knows what she said about it, so the next question can be anything.
+  // It joins the chat already here, so a draft in progress isn't lost.
+  const lastFound = useRef(null);
+  useEffect(() => {
+    if (!topic || lastFound.current === topic.visit.at) return;
+    const { name, visit, lesson } = topic;
+    lastFound.current = visit.at;
+    const said = `I found this on a walk and named it "${name}".${visit.note ? ` I noticed: ${visit.note}` : ""}`;
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: [photoBlock(visit.photo), { type: "text", text: said }], text: name, photos: [visit.photo] },
+      { role: "assistant", content: lesson ? `${lesson.title}. ${lesson.lesson} ${lesson.look || ""}`.trim() : "What would you like to know about it?" },
+    ]);
+  }, [topic]);
+
+  const addPhotos = async (e) => {
+    const files = [...(e.target.files || [])].slice(0, MAX_PHOTOS - photos.length);
+    e.target.value = ""; // so the same photo can be picked again
+    setPhotoError("");
+    const read = await Promise.allSettled(files.map((f) => resizeImage(f)));
+    const ok = read.filter((r) => r.status === "fulfilled").map((r) => r.value.dataUrl);
+    if (ok.length < files.length) setPhotoError("One of those wouldn't open. Try another.");
+    if (ok.length) setPhotos((prev) => [...prev, ...ok].slice(0, MAX_PHOTOS));
+    inputRef.current?.focus();
+  };
+
+  const send = async (typed) => {
+    const text = (typed ?? input).trim();
+    if ((!text && !photos.length) || loading) return;
+    const content = photos.length
+      ? [...photos.map(photoBlock), { type: "text", text: text || "What am I looking at? Teach me something about it." }]
+      : text;
+    const userMsg = { role: "user", content, text, photos };
     const history = [...messages, userMsg];
     setMessages(history);
     setInput("");
+    setPhotos([]);
+    setPhotoError("");
     setLoading(true);
 
     const reply = await playgroundReply({ history, city, profile });
@@ -115,18 +154,23 @@ export default function Playground({ city, onBack, onSaved }) {
       {/* Canvas */}
       <div ref={canvasRef} style={{ flex: 1, paddingBottom: 8 }}>
         {messages.length === 0 ? (
-          <EmptyState prompt={prompt} onChip={(c) => send(c)} live={janeIsLive()} />
+          <EmptyState prompt={prompt} onChip={(c) => send(c)} onPhoto={() => fileRef.current?.click()} live={janeIsLive()} />
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {messages.map((m, i) =>
               m.role === "user" ? (
                 <div key={i} className="bhumi-rise" style={{ alignSelf: "flex-end", maxWidth: "82%", background: "#F1ECDD", border: "1px solid #E6DFCB", borderRadius: "14px 14px 4px 14px", padding: "11px 15px", fontSize: 14, color: "#3A3829", lineHeight: 1.5 }}>
-                  {m.content}
+                  {m.photos?.length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: m.text ? 8 : 0 }}>
+                      {m.photos.map((p, k) => <img key={k} src={p} alt="Your photo" style={{ width: m.photos.length === 1 ? 190 : 88, height: m.photos.length === 1 ? 190 : 88, maxWidth: "100%", borderRadius: 10, objectFit: "cover", display: "block" }} />)}
+                    </div>
+                  )}
+                  {m.text}
                 </div>
               ) : (
                 <div key={i} className="bhumi-jane-rise" style={{ alignSelf: "flex-start", maxWidth: "88%", background: "#FFFFFF", border: "1px solid #ECEAE1", borderRadius: "14px 14px 14px 4px", padding: "12px 15px" }}>
                   <span style={{ fontWeight: 600, color: "#2D6B22", fontSize: 11.5 }}>Jane</span>
-                  <p style={{ margin: "6px 0 0", fontSize: 14, color: "#4A483A", lineHeight: 1.6 }}>{m.content}</p>
+                  <p style={{ margin: "6px 0 0", fontSize: 14, color: "#4A483A", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>{m.content}</p>
                 </div>
               )
             )}
@@ -159,17 +203,34 @@ export default function Playground({ city, onBack, onSaved }) {
           </div>
         )}
 
-        <div style={{ display: "flex", gap: 8, background: "#FFFFFF", border: "1px solid #ECEAE1", borderRadius: 12, padding: 6, alignItems: "center" }}>
+        {photos.length > 0 && (
+          <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+            {photos.map((p, i) => (
+              <div key={i} style={{ position: "relative" }}>
+                <img src={p} alt="Photo to send" style={{ width: 56, height: 56, borderRadius: 10, objectFit: "cover", display: "block" }} />
+                <button onClick={() => setPhotos((prev) => prev.filter((_, k) => k !== i))} aria-label="Remove photo" style={{ position: "absolute", top: -8, right: -8, width: 26, height: 26, borderRadius: "50%", border: "2px solid #FAF8F2", background: "#5A5848", color: "#fff", fontSize: 14, lineHeight: 1, padding: 0, cursor: "pointer" }}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
+        {photoError && <p role="alert" style={{ color: "#9A6A1A", fontSize: 12.5, margin: "0 0 8px" }}>{photoError}</p>}
+
+        <div style={{ display: "flex", gap: 4, background: "#FFFFFF", border: "1px solid #ECEAE1", borderRadius: 12, padding: 6, alignItems: "center" }}>
+          <input ref={fileRef} type="file" accept="image/*,.heic,.heif" multiple onChange={addPhotos} style={{ display: "none" }} />
+          <button onClick={() => fileRef.current?.click()} disabled={photos.length >= MAX_PHOTOS} aria-label="Add photos" style={{ width: 40, height: 40, flexShrink: 0, border: "none", background: "transparent", color: "#2D6B22", cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center", opacity: photos.length >= MAX_PHOTOS ? 0.4 : 1 }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.4" /></svg>
+          </button>
           <input
+            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && send()}
             placeholder="Tell Jane what you noticed…"
-            style={{ flex: 1, minWidth: 0, border: "none", outline: "none", fontSize: 14, padding: "8px 12px", background: "transparent", color: "#1A1A14", fontFamily: "inherit" }}
+            style={{ flex: 1, minWidth: 0, border: "none", outline: "none", fontSize: 14, padding: "8px 6px", background: "transparent", color: "#1A1A14", fontFamily: "inherit" }}
           />
           <button
             onClick={() => send()}
-            style={{ padding: "8px 16px", border: "none", borderRadius: 8, background: "#2D6B22", color: "white", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", opacity: input.trim() ? 1 : 0.4, transition: "opacity 0.2s", whiteSpace: "nowrap" }}
+            style={{ padding: "8px 16px", border: "none", borderRadius: 8, background: "#2D6B22", color: "white", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", opacity: input.trim() || photos.length ? 1 : 0.4, transition: "opacity 0.2s", whiteSpace: "nowrap" }}
           >
             Send
           </button>
@@ -190,20 +251,22 @@ export default function Playground({ city, onBack, onSaved }) {
 function deriveTitle(history) {
   const first = history.find((m) => m.role === "user");
   if (!first) return "New pipeline";
-  const words = first.content.split(/\s+/).slice(0, 5).join(" ");
+  if (!first.text) return "New pipeline";
+  const words = first.text.split(/\s+/).slice(0, 5).join(" ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function EmptyState({ prompt, onChip, live }) {
+function EmptyState({ prompt, onChip, onPhoto, live }) {
   return (
     <div className="bhumi-jane-rise" style={{ paddingTop: 8 }}>
       <div style={{ background: "#FFFFFF", border: "1px solid #ECEAE1", borderRadius: 16, padding: "24px 22px", textAlign: "center" }}>
         <div style={{ fontSize: 26, marginBottom: 10 }}>✦</div>
         <div style={{ fontSize: 18, fontWeight: 600, color: "#1A1A14", marginBottom: 8, letterSpacing: "-0.01em" }}>{prompt}</div>
         <p style={{ fontSize: 13.5, color: "#8A8678", lineHeight: 1.6, margin: "0 auto", maxWidth: 360 }}>
-          Tell Jane something you saw, or an idea you've been turning over. She'll help you sharpen it into a real, doable pipeline for your city.
+          Show Jane something you found, or tell her an idea.
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginTop: 18 }}>
+          <button onClick={onPhoto} style={{ cursor: "pointer", fontFamily: "inherit", background: "#EAF2E5", border: "1px solid #C9E0B5", borderRadius: 20, padding: "8px 14px", fontSize: 13, fontWeight: 600, color: "#2D6B22" }}>📷 What did I find?</button>
           {CHIPS.map((c) => (
             <button
               key={c}

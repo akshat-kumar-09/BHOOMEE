@@ -39,7 +39,7 @@ describe("next step", () => {
   });
   it("waits for another day, then says how long it has been since the latest visit", () => {
     const n = { name: "Ivy", visits: [visit(10), visit(20)] };
-    expect(nextStep(n, at(20, 18))).toBe("Walk back tomorrow. See what's changed.");
+    expect(nextStep(n, at(20, 18))).toBe("");
     expect(nextStep(n, at(21))).toMatch(/^A day since you were there\./);
     expect(nextStep(n, at(26))).toMatch(/^6 days since you were there\./);
   });

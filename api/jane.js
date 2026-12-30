@@ -25,7 +25,9 @@ export default async function handler(req, res) {
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
-    const { system, messages, max_tokens = 2000 } = body;
+    const { system, messages, max_tokens = 2000, schema } = body;
+    // Low keeps chat fast; explaining nature asks for medium, to get it right.
+    const effort = body.effort === "medium" ? "medium" : "low";
     // JANE_MODEL (Vercel env) lets you swap models without a redeploy of the
     // frontend — e.g. when Anthropic retires the current one.
     const model = process.env.JANE_MODEL || body.model || DEFAULT_MODEL;
@@ -41,9 +43,8 @@ export default async function handler(req, res) {
         "x-api-key": key,
         "anthropic-version": "2023-06-01",
       },
-      // Low effort keeps Jane's short, chatty replies fast — Sonnet 5.5
-      // thinks by default and that thinking counts against max_tokens.
-      body: JSON.stringify({ model, max_tokens, system, messages, output_config: { effort: "low" } }),
+      // Sonnet 5.5 thinks by default and that counts against max_tokens.
+      body: JSON.stringify({ model, max_tokens, system, messages, output_config: { effort, ...(schema ? { format: { type: "json_schema", schema } } : {}) } }),
     });
 
     if (!upstream.ok) {

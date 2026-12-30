@@ -59,6 +59,14 @@ export async function saveVisit(visit, name) {
   navigator.storage?.persist?.().catch(() => {}); // ask not to be cleared; fine if refused
 }
 
+// Adds what Jane taught to a visit that is already saved.
+export async function saveLesson(at, lesson) {
+  await transact("readwrite", (_, v) => {
+    const got = v.get(at);
+    got.onsuccess = () => { if (got.result) v.put({ ...got.result, lesson }); };
+  });
+}
+
 export async function forgetNeighbour() {
   await transact("readwrite", (n, v) => { n.clear(); v.clear(); });
 }
@@ -170,6 +178,6 @@ export function daysBetween(from, to) {
 // Always exactly one next step, and it always builds on the last one.
 export function nextStep({ visits }, now = Date.now()) {
   const days = daysBetween(visits[visits.length - 1].at, now);
-  if (days <= 0) return "Walk back tomorrow. See what's changed.";
-  return `${days === 1 ? "A day" : `${days} days`} since you were there. Walk back. What's changed?`;
+  if (days <= 0) return ""; // today is for learning about it, not homework
+  return `${days === 1 ? "A day" : `${days} days`} since you were there. What's changed?`;
 }
