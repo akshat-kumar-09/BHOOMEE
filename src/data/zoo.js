@@ -69,9 +69,35 @@ export const TEXTS = {
    made    how evolution got here: [when, what]
    from    the five elements, as this body really uses them
    teach   the side of her you can take home
+   BOND    something to do with your own body, right there, that shows
+           what the two of you share. This is the heart of a meeting.
    watch   what to look for in one quiet minute                          */
+const BOND = {
+  gentoo: "Open your hand. Imagine holding out one small stone, the best you could find. That is how a gentoo says: stay with me.",
+  king: "Feel the weight on your feet. Now imagine something precious resting there, and not putting it down, because someone is coming back.",
+  rockhopper: "Close your eyes and walk home in your mind, every turn. They can do that across an ocean.",
+  koala: "Look at your fingertip. Those fine lines are on theirs too. You each found the same way to hold on.",
+  sloth: "Let your shoulders drop. Breathe out for as long as you can. This is the speed they live at, all their life.",
+  lion: "Unclench your jaw. Someone this strong still spends most of the day resting. So can you.",
+  tiger: "Hold still and listen to what's behind you. They probably noticed you before you noticed them.",
+  giraffe: "Touch the back of your neck. Seven bones. In all that height, they have seven too.",
+  redpanda: "For one breath, don't be your name, or your job, or your story. They have never needed any of it.",
+  sunbear: "Put a hand on your chest. They wear their sun there, on the outside. Yours is underneath.",
+  capybara: "Soften your belly. Ask nothing of whoever is next to you. That's all they do, and everyone comes closer.",
+  wallaby: "Put a hand on your belly. You began in the dark, inside someone, close to her heart. So did they.",
+  meerkat: "Think of who stayed awake so that you could sleep. Somebody did. Somebody here is doing it now.",
+  chimpanzee: "Hold up your hand. The thumb, the nails, the lines. Now look at theirs. That is your cousin.",
+  pygmyhippo: "Think of one thing about you that nobody knows. You don't have to tell me. They never explain themselves either.",
+  wartypig: "Breathe in slowly through your nose. Somewhere under the cold there is soil. They can read that smell like a letter.",
+  anteater: "Think of something you love. Now imagine one taste, and walking away so that it can grow back.",
+  pallas: "Look just beside them, not at them. You know what it is to want to be left alone.",
+  gelada: "Look down. Find one blade of grass and really see it. They do this all day, and it is enough.",
+  otter: "Close your eyes and rub your fingertips together. That is how they read the riverbed.",
+  flamingo: "Look at your hand. It is built from everything you ever ate. So is their pink. You both became what you took in.",
+  dove: "Put a hand on your heart. In the wild, there are none of them left. This one is alive because strangers cared.",
+};
 const A = (id, name, latin, group, form, text, says, made, from, teach, watch, wild) => ({
-  id, name, latin, group, form, text, says, made, teach, watch, wild,
+  id, name, latin, group, form, text, says, made, teach, watch, wild, bond: BOND[id],
   from: Object.fromEntries(ELEMENTS.map((e, i) => [e.id, from[i]])),
 });
 

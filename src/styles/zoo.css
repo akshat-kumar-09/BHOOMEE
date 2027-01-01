@@ -95,16 +95,6 @@
 .zoo-who .zoo-seed { width: 18px; height: 18px; }
 
 /* The introduction */
-.zoo-face { position: relative; height: min(64vh, 560px); overflow: hidden; border-radius: 0 0 50% 50% / 0 0 42px 42px; background: var(--c); }
-.zoo-face > img { width: 100%; height: 100%; object-fit: cover; animation: zoo-arrive 2.4s var(--ease) both; }
-.zoo-face::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(20, 16, 10, 0.82)); }
-.zoo-face.bare { height: 340px; }
-.zoo-face.bare::after { display: none; }
-.zoo-face > div { position: absolute; z-index: 2; left: 24px; right: 24px; bottom: 34px; color: #fff; text-align: center; animation: zoo-up 1.1s 0.5s var(--ease) both; }
-.zoo-face i { display: block; margin-top: 7px; font-family: var(--font-display); font-size: 16px; }
-.zoo-says { text-align: center; padding: 30px 0 34px; }
-.zoo-says p { font-size: 16.5px; line-height: 1.55; color: var(--ink-soft); margin: 0 auto 18px; max-width: 460px; }
-.zoo-says blockquote { margin: 0 auto; max-width: 480px; font-size: clamp(24px, 7vw, 30px); line-height: 1.26; }
 .zoo-form { position: relative; overflow: hidden; background: var(--c); color: #fff; text-align: center; padding: 54px 26px 58px; }
 .zoo-form > p, .zoo-form > h2 { position: relative; }
 .deva { font-size: 21px; line-height: 1.6; margin: 0; }
@@ -116,14 +106,6 @@
 .zoo-mandala g { animation: zoo-spin 90s linear infinite; }
 .zoo-mandala g.back { animation-direction: reverse; animation-duration: 70s; }
 
-.zoo-still { text-align: center; margin-top: 46px; }
-.zoo-still p { font-size: 17px; line-height: 1.5; color: var(--ink-soft); margin: 0 auto 18px; max-width: 400px; }
-.zoo-still .zoo-breath { position: relative; width: 148px; height: 148px; margin: 0 auto 22px; display: grid; place-items: center; }
-.zoo-still .zoo-breath i { position: absolute; inset: 0; border-radius: 50%; background: var(--c); opacity: 0.16; animation: zoo-inhale 8s ease-in-out infinite; }
-.zoo-still .zoo-breath i + i { inset: 24%; opacity: 0.9; }
-.zoo-still .zoo-breath span { position: relative; color: #fff; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.zoo-still form { max-width: 380px; margin: 0 auto; }
-.zoo-still form .zoo-chip { margin-top: 12px; }
 
 .zoo-vine { list-style: none; margin: 20px 0 0; padding: 0; }
 .zoo-vine li { position: relative; padding: 0 0 30px 44px; font-size: 16.5px; line-height: 1.5; }
@@ -159,6 +141,56 @@
 
 .zoo-rise { opacity: 0; translate: 0 18px; transition: opacity 1s var(--ease), translate 1s var(--ease); }
 .zoo-rise.in { opacity: 1; translate: 0 0; }
+
+/* The meeting: full screen, one thing at a time, big enough for daylight */
+.zoo-now { position: fixed; inset: 0; z-index: 60; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; color: #fff; background: color-mix(in srgb, var(--c) 72%, #14110b); overflow-anchor: none; }
+.zoo-behind { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: zoo-arrive 2.4s var(--ease) both; }
+.zoo-now:not(.face) .zoo-behind { filter: blur(26px) saturate(1.1); scale: 1.2; opacity: 0.42; animation: none; transition: opacity 1.2s, filter 1.2s; }
+.zoo-now > .zoo-mandala { position: fixed; }
+.zoo-now .zoo-back { position: fixed; color: var(--clay); }
+.zoo-moment { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; width: 100%; max-width: 560px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; padding: calc(76px + env(safe-area-inset-top, 0px)) 24px calc(34px + env(safe-area-inset-bottom, 0px)); }
+.zoo-moment > * { animation: zoo-up 1.2s var(--ease) both; flex: none; }
+.zoo-moment > :nth-child(2) { animation-delay: 0.45s; }
+.zoo-moment > :nth-child(n + 3) { animation-delay: 0.9s; }
+.zoo-now.face::after { content: ""; position: fixed; inset: 30% 0 0; background: linear-gradient(transparent, rgba(18, 14, 8, 0.88) 62%); }
+.zoo-now.face .zoo-moment { justify-content: flex-end; }
+.zoo-now h1 { font-size: clamp(42px, 12.5vw, 62px); }
+.zoo-moment .huge { font-family: var(--font-display); font-weight: 600; font-size: clamp(30px, 8.6vw, 42px); line-height: 1.2; margin: 0 0 16px; text-wrap: balance; }
+.zoo-moment .big { font-size: 20px; line-height: 1.45; margin: 14px 0 0; max-width: 420px; text-wrap: balance; }
+.zoo .zoo-moment .zoo-go { margin-top: 34px; min-height: 62px; font-size: 19px; color: var(--clay); background: #FFE3B8; box-shadow: 0 12px 34px -10px rgba(0, 0, 0, 0.5); animation: zoo-up 1.2s 1.1s var(--ease) both; }
+.zoo .zoo-moment .zoo-quiet { color: #fff !important; margin-top: 10px; font-size: 16px; }
+.zoo-now .zoo-chip { color: var(--clay); }
+.zoo-breath { position: relative; width: min(52vw, 210px); aspect-ratio: 1; margin: 0 auto 34px; display: grid; place-items: center; }
+.zoo-breath i { position: absolute; inset: 0; border-radius: 50%; background: #FFE3B8; opacity: 0.2; animation: zoo-inhale 8s ease-in-out infinite; }
+.zoo-breath i + i { inset: 24%; opacity: 0.95; }
+.zoo-breath span { position: relative; color: var(--clay); font-size: 32px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Finding the word */
+.zoo-pulls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 26px; }
+.zoo-pulls button { min-height: 64px; border: 1.5px solid rgba(255, 255, 255, 0.55); border-radius: 20px; background: rgba(0, 0, 0, 0.2); color: #fff; font-size: 17px; font-weight: 600; line-height: 1.25; padding: 10px 12px; }
+.zoo-moment form { width: 100%; margin-top: 14px; }
+.zoo-moment textarea { width: 100%; font-size: 17px; line-height: 1.4; padding: 14px 16px; border: 0; border-radius: 20px; background: #fff; color: var(--ink); resize: none; display: block; }
+.zoo-moment textarea:focus-visible { outline: 3px solid #FFE3B8; outline-offset: 2px; }
+.zoo-named { margin-top: 20px; }
+.zoo-named b { display: block; font-family: var(--font-word); font-weight: 600; font-size: clamp(44px, 14vw, 70px); line-height: 1.05; overflow-wrap: anywhere; }
+.zoo-named .big { margin-inline: auto; }
+.zoo-named small { display: block; margin-top: 10px; font-size: 15px; }
+.zoo-or { font-size: 16px; margin: 40px 0 12px; }
+.zoo-cloud { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.zoo-cloud button { min-height: 46px; border: 0; border-radius: 999px; padding: 0 18px; font-family: var(--font-word); font-size: 20px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.28); animation: zoo-bloom 0.6s var(--ease) both; }
+.zoo-cloud .more { background: none; text-decoration: underline; text-underline-offset: 4px; font-family: inherit; font-size: 16px; }
+
+/* What you keep */
+.zoo-kept { position: relative; padding-top: calc(72px + env(safe-area-inset-top, 0px)); animation: bhumi-crossfade 0.6s both; }
+.zoo-kept .zoo-form { margin-top: 30px; }
+.zoo-keepsake { min-height: 300px; display: grid; place-items: center; }
+.zoo-keepsake img { width: 100%; border-radius: 28px; display: block; box-shadow: 0 24px 50px -24px rgba(28, 23, 16, 0.6); animation: zoo-up 1.3s var(--ease) both; }
+.zoo-line { font-family: var(--font-display); font-size: 23px; line-height: 1.35; text-align: center; margin: 26px auto 0; max-width: 440px; text-wrap: balance; }
+.zoo-felt { list-style: none; margin: 0; padding: 0; }
+.zoo-felt button { width: 100%; border: 0; background: none; text-align: left; padding: 9px 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.zoo-felt b { font-family: var(--font-word); font-weight: 600; font-size: 32px; line-height: 1.15; color: var(--c); overflow-wrap: anywhere; }
+.zoo-felt span { font-size: 16px; color: var(--ink-soft); }
+.zoo-letter { white-space: pre-line; font-family: var(--font-display); font-size: 20px; line-height: 1.5; background: #F8DDB6; border-radius: 26px; padding: 28px 24px; margin: 24px 0 0; }
 
 @keyframes zoo-breathe { 50% { scale: 1.045; } }
 @keyframes zoo-inhale { 0%, 100% { scale: 0.8; } 50% { scale: 1.12; } }

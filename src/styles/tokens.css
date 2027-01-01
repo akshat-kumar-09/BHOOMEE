@@ -48,6 +48,7 @@
   /* Type */
   --font-ui: "Outfit", system-ui, -apple-system, sans-serif;
   --font-display: "Fraunces", Georgia, serif;
+  --font-word: "Newsreader", Georgia, serif; /* Fraunces misplaces the macron in ā ū ē */
 
   /* Motion — nothing snaps, nothing bounces */
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1); /* ease-out */

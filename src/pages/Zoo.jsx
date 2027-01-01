@@ -10,8 +10,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Hill, Roots, Mandala, Threads } from "../components/ZooArt.jsx";
 import { ANIMALS, ELEMENTS, FORMS, KIN, TEXTS, formOf } from "../data/zoo.js";
-import { canLook, whoIsThis, loadMeetings, saveMeeting, dropMeeting, formsMet } from "../lib/zoo.js";
-import { resizeImage, reportImage } from "../lib/photo.js";
+import { canLook, whoIsThis, loadMeetings, saveMeeting, dropMeeting, formsMet, fullWho, nameIt, writeLetter, keepsake } from "../lib/zoo.js";
+import { PULLS, WORDS, wordsFor } from "../data/words.js";
+import { resizeImage } from "../lib/photo.js";
 import "../styles/zoo.css";
 
 export default function Zoo({ onBack }) {
@@ -87,7 +88,8 @@ export default function Zoo({ onBack }) {
       {view.name === "meet" && (
         <Meet
           key={view.m.at} m={view.m} onShoot={shoot} onFamily={() => go({ name: "family" })}
-          onFelt={(felt) => { const m = { ...view.m, felt }; setView({ name: "meet", m }); keep(m); }}
+          used={meetings.filter((x) => x.at !== view.m.at && x.word?.id).map((x) => x.word.id)}
+          onKeep={(got) => { const m = { ...view.m, ...got }; setView({ name: "meet", m }); keep(m); }}
           onWrong={() => go({ name: "who", m: view.m, why: "Who is it really?" })}
           onDrop={async () => { await dropMeeting(view.m.at).catch(() => {}); await reload(); go({ name: "family" }); }}
         />
@@ -122,6 +124,7 @@ function Family({ meetings, onBack, onShoot, onOpen, onPick }) {
             <Constellation meetings={meetings} onOpen={onOpen} />
           </section>
         )}
+        <Words meetings={meetings} onOpen={onOpen} />
 
         <section>
           <h2>{count === FORMS.length ? "You have met all of me" : "My 21 faces"}</h2>
@@ -147,6 +150,44 @@ function Family({ meetings, onBack, onShoot, onOpen, onPick }) {
         <p className="zoo-small">Each photo goes to Claude once so that Mother can see it. Your meetings are kept only on this phone.</p>
       </div>
     </>
+  );
+}
+
+// What you felt, in order, and the letter Mother makes out of it.
+const LETTER = "bhoomee_zoo_letter";
+function Words({ meetings, onOpen }) {
+  const felt = meetings.filter((m) => m.who && (m.word || m.felt));
+  const [letter, setLetter] = useState(() => { try { return localStorage.getItem(LETTER) || ""; } catch { return ""; } });
+  const [state, setState] = useState("");
+  if (!felt.length) return null;
+  async function ask() {
+    setState("busy");
+    try {
+      const l = await writeLetter(felt);
+      setLetter(l);
+      try { localStorage.setItem(LETTER, l); } catch { /* shown, just not kept */ }
+      setState("");
+    } catch (e) {
+      console.error("[zoo] letter", e);
+      setState("My letter didn't come through. Try again when you have signal.");
+    }
+  }
+  return (
+    <section>
+      <h2>What we felt</h2>
+      <ul className="zoo-felt">
+        {felt.map((m) => (
+          <li key={m.at}><button type="button" style={{ "--c": formOf(m.who.form).color }} onClick={() => onOpen(m)}><b>{m.word?.word || m.felt}</b><span>{m.who.name}</span></button></li>
+        ))}
+      </ul>
+      {letter && <p className="zoo-letter">{letter}</p>}
+      {canLook() && felt.length > 1 && (
+        <div className="zoo-act">
+          <button type="button" className="zoo-chip" disabled={state === "busy"} onClick={ask}>{state === "busy" ? "Writing to you…" : letter ? "Write to me again" : "Mother, write to me about today"}</button>
+          {state && state !== "busy" && <p role="alert" className="zoo-small">{state}</p>}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -231,32 +272,197 @@ function Who({ m, why, onChoose, onShoot, onBack, onAgain, onLater }) {
   );
 }
 
-/* ─── The introduction ──────────────────────────────────────────── */
+/* ─── The meeting: one thing at a time ──────────────────────────────
+   face  → who they are, in one line from Mother
+   touch → something to do with your own body that joins you
+   quiet → a minute of looking
+   word  → Mother finds the word for what you felt
+   kept  → the keepsake, and everything else if you want it            */
 
-function Meet({ m, onShoot, onFamily, onFelt, onWrong, onDrop }) {
-  const { who, photo } = m;
+function Meet({ m, used, onShoot, onFamily, onKeep, onWrong, onDrop }) {
+  const who = fullWho(m.who);
   const form = formOf(who.form);
+  const [step, setStep] = useState(m.word || m.felt ? "kept" : "face");
+  const screen = useRef(null);
+  const top = () => { screen.current?.scrollTo(0, 0); window.scrollTo(0, 0); };
+  const to = (s) => { setStep(s); top(); };
+  const next = { face: "touch", touch: "quiet", quiet: "word", word: "kept" };
+  const prev = { touch: "face", quiet: "touch", word: "quiet" };
+
+  if (step === "kept") {
+    return <Kept m={m} who={who} form={form} onShoot={onShoot} onFamily={onFamily} onWrong={onWrong} onDrop={onDrop} onWord={() => to("word")} />;
+  }
+  return (
+    <div ref={screen} className={`zoo-now ${step}`} style={{ "--c": form.color }}>
+      {m.photo ? <img className="zoo-behind" src={m.photo} alt={step === "face" ? who.name : ""} /> : <Mandala />}
+      <button type="button" className="zoo-back" onClick={() => (prev[step] ? to(prev[step]) : onFamily())} aria-label="Back">‹</button>
+      <div className="zoo-moment" key={step}>
+        {step === "face" && (
+          <>
+            <h1>{who.name}</h1>
+            <p className="big">{who.says}</p>
+            <button type="button" className="zoo-go" onClick={() => to(next.face)}>Come closer</button>
+          </>
+        )}
+        {step === "touch" && (
+          <>
+            <p className="huge">{who.bond || who.teach}</p>
+            <button type="button" className="zoo-go" onClick={() => to(next.touch)}>I'm with them</button>
+          </>
+        )}
+        {step === "quiet" && <Quiet watch={who.watch} onDone={() => to(next.quiet)} />}
+        {step === "word" && <FindWord who={who} used={used} onTop={top} onKeep={(x) => { onKeep(x); to("kept"); }} />}
+      </div>
+    </div>
+  );
+}
+
+/* One minute with the phone down. The reason you came. */
+function Quiet({ watch, onDone }) {
+  const [until, setUntil] = useState(0);
+  const [left, setLeft] = useState(60);
+  useEffect(() => {
+    if (!until) return;
+    const t = setInterval(() => {
+      const s = Math.max(0, Math.ceil((until - Date.now()) / 1000)); // by the clock: a locked phone pauses timers
+      setLeft(s);
+      if (!s) { clearInterval(t); navigator.vibrate?.([120, 80, 120]); onDone(); }
+    }, 250);
+    return () => clearInterval(t);
+  }, [until]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <div className="zoo-breath" aria-hidden="true"><i /><i /><span>{until ? left : ""}</span></div>
+      <p className="huge">{until ? "Put me down. Just look." : "One minute. Only you two."}</p>
+      <p className="big">{watch}</p>
+      {!until && <button type="button" className="zoo-go" onClick={() => { setLeft(60); setUntil(Date.now() + 60000); }}>Begin</button>}
+      <button type="button" className="zoo-quiet" onClick={onDone}>{until ? "I've seen them" : "We already had our minute"}</button>
+    </>
+  );
+}
+
+/* You say roughly what it did to you; Mother gives it its word. Any other
+   word can be tried on, and you can always write your own. */
+function FindWord({ who, used, onTop, onKeep }) {
+  const [list, setList] = useState(null); // words, closest first
+  const [word, setWord] = useState(null);
+  const [line, setLine] = useState("");
+  const [said, setSaid] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [more, setMore] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  useEffect(() => { onTop(); }, [word]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const give = (words, first = words[0], why = "") => { setList(words); setWord(first); setLine(why); setMore(false); };
+
+  async function tell(e) {
+    e.preventDefault();
+    document.activeElement?.blur();
+    setBusy(true);
+    setProblem("");
+    try {
+      const r = await nameIt(said.trim(), who);
+      if (alive.current) give(wordsFor(r.word.pull[0], who.form, used), r.word, r.line);
+    } catch (err) {
+      console.error("[zoo] word", err);
+      if (alive.current) setProblem("I couldn't hear you just now. Tap whichever is closest.");
+    }
+    if (alive.current) setBusy(false);
+  }
+
+  if (word) {
+    const others = list.filter((x) => x.id !== word.id).slice(0, more ? WORDS.length : 9);
+    return (
+      <>
+        <p className="big quiet">{line || "I think this is its name."}</p>
+        <div className="zoo-named" key={word.word} aria-live="polite">
+          <b>{word.word}</b>
+          <p className="big">{word.means}</p>
+          {word.lang && <small>{word.lang}</small>}
+        </div>
+        <button type="button" className="zoo-go" onClick={() => onKeep({ word, line, said: said.trim() })}>Yes. That's it.</button>
+        <p className="zoo-or">Or try one on</p>
+        <div className="zoo-cloud">
+          {others.map((x, i) => <button key={x.id} type="button" style={{ animationDelay: `${Math.min(i, 12) * 0.05}s` }} onClick={() => { setWord(x); setLine(""); }}>{x.word}</button>)}
+          {!more && <button type="button" className="more" onClick={() => setMore(true)}>More words</button>}
+        </div>
+        <button type="button" className="zoo-quiet" onClick={() => { setWord(null); setLine(""); }}>It was something else</button>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="huge">What did it do to you?</p>
+      <p className="big">Don't look for the word. I'll find it.</p>
+      <div className="zoo-pulls">
+        {PULLS.map((p) => <button key={p.id} type="button" disabled={busy} onClick={() => give(wordsFor(p.id, who.form, used))}>{p.say}</button>)}
+      </div>
+      <form onSubmit={tell}>
+        <textarea rows="2" value={said} maxLength={500} onChange={(e) => setSaid(e.target.value)} aria-label="Tell me in any words" placeholder="Or just tell me, in any messy words" />
+        {said.trim() && (
+          <div className="zoo-row">
+            {canLook() && <button type="submit" className="zoo-chip" disabled={busy}>{busy ? "Listening…" : "Find my word"}</button>}
+            <button type="button" className="zoo-chip" disabled={busy} onClick={() => onKeep({ word: { word: said.trim(), lang: "", means: "" }, line: "", said: "" })}>Keep it as I said it</button>
+          </div>
+        )}
+        {problem && <p role="alert">{problem}</p>}
+      </form>
+    </>
+  );
+}
+
+/* What you take home. The rest of what Mother knows is folded away. */
+function Kept({ m, who, form, onShoot, onFamily, onWrong, onDrop, onWord }) {
+  const word = m.word || { word: m.felt, means: "", lang: "" };
+  const [card, setCard] = useState(null); // { file, url }
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let url;
+    let on = true;
+    keepsake({ photo: m.photo, word, who, color: form.color }).then((file) => {
+      if (!on) return;
+      url = URL.createObjectURL(file);
+      setCard({ file, url });
+    }, (e) => console.error("[zoo] keepsake", e));
+    return () => { on = false; if (url) URL.revokeObjectURL(url); };
+  }, [m.at, word.word, form.color]); // eslint-disable-line react-hooks/exhaustive-deps
+  const canSend = Boolean(card && navigator.canShare?.({ files: [card.file] }));
+
+  return (
+    <article className="zoo-kept" style={{ "--c": form.color }}>
+      <button type="button" className="zoo-back" onClick={onFamily} aria-label="Back to the family">‹</button>
+      <div className="zoo-body">
+        <div className="zoo-keepsake">
+          {card ? <img src={card.url} alt={`${who.name}. ${word.word}: ${word.means}`} /> : <h1>{word.word}</h1>}
+        </div>
+        {m.line && <p className="zoo-line">{m.line}</p>}
+        <div className="zoo-act">
+          <button type="button" className="zoo-go" onClick={onShoot}>I've met someone else</button>
+          <div className="zoo-row">
+            <button type="button" className="zoo-chip" onClick={onFamily}>See my family</button>
+            {canSend && <button type="button" className="zoo-chip" onClick={() => navigator.share({ files: [card.file] }).catch(() => {})}>Send it</button>}
+            <button type="button" className="zoo-chip" onClick={onWord}>Change the word</button>
+          </div>
+          {card && !canSend && <p className="zoo-small">Press and hold the picture to save it.</p>}
+          <button type="button" className="zoo-quiet" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "That's enough for now" : "Know them more"}</button>
+        </div>
+      </div>
+      {open && <Deep who={who} form={form} onWrong={onWrong} onDrop={onDrop} />}
+    </article>
+  );
+}
+
+function Deep({ who, form, onWrong, onDrop }) {
   const text = TEXTS[who.text];
   const kin = KIN[who.group];
   const [el, setEl] = useState(ELEMENTS.find((e) => who.from[e.id])?.id || "earth");
   const element = ELEMENTS.find((e) => e.id === el);
   const called = form.id === "vishnumaya" || form.id === "chetana"; // these two lines of the hymn have no "rūpeṇa"
-
   return (
-    <article className="zoo-meet" style={{ "--c": form.color }}>
-      <header className={photo ? "zoo-face" : "zoo-face bare"}>
-        {photo ? <img src={photo} alt={who.name} /> : <Mandala />}
-        <button type="button" className="zoo-back" onClick={onFamily} aria-label="Back to the family">‹</button>
-        <div><h1>{who.name}</h1><i>{who.latin}</i></div>
-      </header>
-
-      <div className="zoo-body">
-        <Rise className="zoo-says">
-          {who.seen && <p>{who.seen}</p>}
-          <blockquote>{who.says}</blockquote>
-        </Rise>
-      </div>
-
+    <>
       <Rise className="zoo-form">
         <Mandala />
         <p lang="sa" className="deva">या देवी सर्वभूतेषु<br />{form.deva}</p>
@@ -266,8 +472,6 @@ function Meet({ m, onShoot, onFamily, onFelt, onWrong, onDrop }) {
       </Rise>
 
       <div className="zoo-body">
-        {who.watch && <Quiet watch={who.watch} felt={m.felt} onFelt={onFelt} />}
-
         {who.made.length > 0 && (
           <section>
             <h2>How I made them</h2>
@@ -314,70 +518,15 @@ function Meet({ m, onShoot, onFamily, onFelt, onWrong, onDrop }) {
         {who.wild && <section><h2>In the wild</h2><p className="zoo-lead">{who.wild}</p></section>}
 
         <div className="zoo-act">
-          <button type="button" className="zoo-go" onClick={onShoot}>I've met someone else</button>
           <div className="zoo-row">
-            <button type="button" className="zoo-chip" onClick={onFamily}>See my family</button>
-            <Send m={m} form={form} />
             <button type="button" className="zoo-chip" onClick={onWrong}>That's not them</button>
+            <button type="button" className="zoo-chip" onClick={onDrop}>Remove this meeting</button>
           </div>
-          <button type="button" className="zoo-quiet" onClick={onDrop}>Remove this meeting</button>
           {!who.id && <p className="zoo-small">Claude wrote this one from your photo. Check the animal's sign if something looks off.</p>}
         </div>
       </div>
-    </article>
+    </>
   );
-}
-
-/* One minute with the phone down. The reason you came. */
-function Quiet({ watch, felt, onFelt }) {
-  const [until, setUntil] = useState(0);
-  const [left, setLeft] = useState(60);
-  const [done, setDone] = useState(Boolean(felt));
-  const [note, setNote] = useState(felt || "");
-  useEffect(() => {
-    if (!until) return;
-    const t = setInterval(() => {
-      const s = Math.max(0, Math.ceil((until - Date.now()) / 1000)); // by the clock: a locked phone pauses timers
-      setLeft(s);
-      if (!s) { clearInterval(t); setUntil(0); setDone(true); navigator.vibrate?.([120, 80, 120]); }
-    }, 250);
-    return () => clearInterval(t);
-  }, [until]);
-
-  return (
-    <Rise className={`zoo-still ${until ? "on" : ""}`}>
-      <div className="zoo-breath" aria-hidden="true"><i /><i /><span>{until ? left : done ? "✓" : ""}</span></div>
-      {done ? (
-        <form onSubmit={(e) => { e.preventDefault(); onFelt(note.trim()); document.activeElement?.blur(); }}>
-          <h2>What did you feel?</h2>
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} autoComplete="off" aria-label="What did you feel?" placeholder="One word is enough" />
-          <button type="submit" className="zoo-chip" disabled={!note.trim() || note.trim() === felt}>{felt && note.trim() === felt ? "Kept" : "Keep it"}</button>
-        </form>
-      ) : (
-        <>
-          <h2>{until ? "Put me down. Just look." : "One minute, just the two of you"}</h2>
-          <p>{watch}</p>
-          {!until && <button type="button" className="zoo-chip" onClick={() => { setLeft(60); setUntil(Date.now() + 60000); }}>Begin</button>}
-        </>
-      )}
-    </Rise>
-  );
-}
-
-// The picture is made before the tap: iOS only opens sharing straight from one.
-function Send({ m, form }) {
-  const [file, setFile] = useState(null);
-  const can = typeof navigator.share === "function";
-  const line = `The Mother in all beings, as ${form.meaning} · Bh∞mee`;
-  useEffect(() => {
-    if (!can || !m.photo) return;
-    let on = true;
-    reportImage(m.photo, m.who.name, line).then((f) => on && setFile(f), () => {});
-    return () => { on = false; };
-  }, [can, m.photo, m.who.name, line]);
-  if (!can) return null;
-  const send = () => navigator.share(file && navigator.canShare?.({ files: [file] }) ? { files: [file] } : { text: `${m.who.name}. ${line}` }).catch(() => {});
-  return <button type="button" className="zoo-chip" onClick={send}>Send it</button>;
 }
 
 // Comes alive when it scrolls into view.
