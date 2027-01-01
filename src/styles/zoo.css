@@ -1,0 +1,184 @@
+/* The zoo mission. Uses the tokens in tokens.css. Everything moves like
+   breath or growth: slow in, slow out. Reduced motion is handled there. */
+
+.zoo { max-width: 680px; margin: 0 auto; padding-bottom: calc(var(--tabbar-h) + 30px + env(safe-area-inset-bottom, 0px)); overflow-x: clip; color: var(--clay); }
+.zoo *, .zoo-card * { min-width: 0; }
+.zoo h1, .zoo h2, .zoo blockquote, .zoo .meaning { font-family: var(--font-display); font-weight: 600; text-wrap: balance; }
+.zoo h1 { font-size: clamp(34px, 10vw, 46px); line-height: 1.05; margin: 0; letter-spacing: -0.015em; }
+.zoo h2 { font-size: 25px; line-height: 1.2; margin: 0 0 12px; }
+.zoo button { font-family: inherit; cursor: pointer; color: inherit; }
+.zoo button:focus-visible, .zoo input:focus-visible, .zoo-card:focus-visible { outline: 3px solid var(--river); outline-offset: 3px; }
+.zoo section { margin-top: 46px; }
+.zoo input:not([hidden]) { width: 100%; font-size: 16px; padding: 13px 16px; border: 1px solid var(--border-strong); border-radius: 14px; background: #fff; color: var(--ink); }
+.zoo-body { padding: 0 max(22px, env(safe-area-inset-right, 0px)) 0 max(22px, env(safe-area-inset-left, 0px)); }
+.zoo-lead { font-size: 16px; line-height: 1.55; color: var(--ink-soft); margin: 0 0 16px; }
+.zoo-lead.center { text-align: center; }
+.zoo-small { font-size: 13px; line-height: 1.5; color: #6B6758; margin: 26px 0 0; }
+.zoo-trouble { position: relative; z-index: 3; margin: 0; padding: calc(12px + env(safe-area-inset-top, 0px)) 22px 12px; background: var(--tint-dawn); color: #7A4E0E; font-size: 14px; }
+.zoo-act { text-align: center; margin-top: 28px; }
+.zoo-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+.zoo .zoo-go { border: 0; border-radius: 999px; min-height: 56px; padding: 0 34px; font-size: 17px; font-weight: 600; color: #fff; background: var(--earth); box-shadow: 0 10px 24px -8px rgba(45, 107, 34, 0.65); animation: zoo-breathe 4.6s ease-in-out infinite; }
+.zoo-chip { border: 1px solid var(--border-strong); border-radius: 999px; min-height: 44px; padding: 0 18px; font-size: 15px; font-weight: 600; background: #fff; }
+.zoo-chip:disabled { opacity: 0.55; }
+.zoo-quiet { border: 0; background: none; min-height: 44px; padding: 0 14px; font-size: 15px; color: var(--ink-mute) !important; }
+.zoo .zoo-act > .zoo-quiet { display: block; margin: 8px auto 0; }
+.zoo-back { position: absolute; z-index: 4; top: calc(14px + env(safe-area-inset-top, 0px)); left: 16px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.88); font-size: 28px; line-height: 38px; padding: 0 3px 0 0; }
+.zoo-seed { display: block; flex: none; border-radius: 50% 50% 50% 8%; background: var(--c); transform: rotate(-45deg); }
+
+/* Home card */
+.zoo-card { width: 100%; display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 18px 20px; border: 0; border-radius: 20px; text-align: left; font-family: inherit; cursor: pointer; color: var(--clay); background: linear-gradient(180deg, #FBE3C2, #F6CFA0); box-shadow: var(--shadow-card); }
+.zoo-card-walk { display: flex; align-items: flex-end; flex: none; }
+.zoo-card b { display: block; font-size: 19px; }
+.zoo-card small { display: block; font-size: 14px; line-height: 1.45; margin-top: 3px; color: #5B4630; }
+
+/* The hill */
+.zoo-hero { position: relative; height: min(68vh, 560px); min-height: 420px; text-align: center; padding: calc(74px + env(safe-area-inset-top, 0px)) 24px 0; overflow: hidden; background: linear-gradient(180deg, #F9DDB4 0%, #F6C692 42%, #EFA974 75%); }
+.zoo-hero h1, .zoo-hero p { position: relative; z-index: 2; }
+.zoo-hero p { font-size: 17px; margin: 10px 0 0; color: #4A3320; }
+.zoo-scene, .zoo-scene > * { position: absolute; }
+.zoo-scene { inset: 0; }
+.zoo-hills { left: 0; bottom: 0; width: 100%; height: 48%; }
+.zoo-ground { left: 0; bottom: 0; width: 100%; height: 17%; }
+.zoo-trees { left: 0; bottom: 13%; width: 100%; height: 24%; }
+.zoo-tree { animation: zoo-sway 6s ease-in-out infinite; }
+.zoo-birds { width: 92px; top: 41%; left: 0; animation: zoo-fly 26s linear infinite; }
+.zoo-parade { bottom: 9%; left: 0; display: flex; align-items: flex-end; gap: 9px; animation: zoo-parade 30s linear infinite; }
+.zoo-penguin { display: block; transform-origin: 50% 100%; animation: zoo-waddle 0.9s ease-in-out infinite; }
+.zoo-flipper { transform-origin: 9px 22px; animation: zoo-flip 0.9s ease-in-out infinite; }
+.zoo-sun { left: 50%; top: 40%; width: 150px; height: 150px; margin-left: -75px; animation: zoo-sunrise 2.6s var(--ease) both; }
+.zoo-sun i { position: absolute; inset: 0; border-radius: 50%; background: #FFF1CF; opacity: 0.35; animation: zoo-ripple 6s ease-out infinite; }
+.zoo-sun i:nth-child(2) { animation-delay: -3s; }
+.zoo-sun i:nth-child(3) { opacity: 1; background: radial-gradient(circle at 40% 35%, #FFF8E4, #FFDC94 70%); animation: zoo-breathe 6s ease-in-out infinite; }
+
+/* Everyone you've met */
+.zoo-sky { position: relative; width: 100%; max-width: 460px; aspect-ratio: 1; margin: 0 auto; }
+.zoo-sky svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.zoo-sky path { fill: none; stroke-width: 0.9; stroke-linecap: round; stroke-dasharray: 1; animation: zoo-draw 1.4s var(--ease) both; }
+.zoo-mother { position: absolute; left: 50%; top: 50%; width: 17%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F3D6A8, #E5A15B 55%, #C97A38); animation: zoo-breathe 5s ease-in-out infinite; }
+.zoo-sky button { position: absolute; aspect-ratio: 1; min-height: 0; translate: -50% -50%; border: 3px solid var(--c); border-radius: 50%; padding: 0; background: var(--tint-cream); display: grid; place-items: center; animation: zoo-bloom 0.8s var(--ease) both; }
+.zoo-sky button > * { position: absolute; }
+.zoo-sky img { inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.zoo-sky .zoo-seed { width: 46%; aspect-ratio: 1; }
+.zoo-sky b { z-index: 1; color: #fff; font-size: 22px; text-shadow: 0 1px 6px #000; }
+
+.zoo-hymn { list-style: none; margin: 0; padding: 0; }
+.zoo-hymn li + li { border-top: 1px solid rgba(28, 23, 16, 0.1); }
+.zoo-hymn button { width: 100%; min-height: 58px; display: flex; align-items: center; gap: 14px; border: 0; background: none; padding: 7px 0; text-align: left; font-size: 16px; }
+.zoo-hymn button:disabled { cursor: default; color: #6B6758; }
+.zoo-hymn img { width: 42px; height: 42px; flex: none; border-radius: 50%; object-fit: cover; }
+.zoo-hymn .zoo-seed { width: 20px; height: 20px; margin: 11px; opacity: 0.35; }
+.zoo-hymn .met .zoo-seed { opacity: 1; }
+.zoo-hymn b { font-family: var(--font-display); font-size: 19px; font-weight: 600; margin-right: 9px; }
+.zoo-hymn .met b { color: var(--c); }
+.zoo-hymn li:not(.met) b { font-weight: 400; }
+.zoo-hymn i { font-size: 15px; white-space: nowrap; }
+.zoo-hymn em { margin-left: auto; font-style: normal; font-size: 14px; text-align: right; }
+
+/* Mother looks */
+.zoo-looking { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 20px; background: radial-gradient(circle at 50% 42%, #2F5C54, #173631 62%, #0F2622); animation: bhumi-crossfade 0.5s both; }
+.zoo-womb { position: relative; width: min(92vw, 56vh, 440px); aspect-ratio: 1; display: grid; place-items: center; }
+.zoo-womb > * { grid-area: 1 / 1; }
+.zoo-womb img { width: 45%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 5px rgba(246, 207, 160, 0.9), 0 0 70px rgba(246, 207, 160, 0.5); animation: zoo-breathe 4s ease-in-out infinite; }
+.zoo-roots { width: 100%; height: 100%; }
+.zoo-roots path { fill: none; stroke: #F6CFA0; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1; animation: zoo-root 5.2s ease-in-out infinite both; }
+.zoo-orbit { animation: zoo-spin 9s linear infinite; }
+.zoo-looking p { font-family: var(--font-display); font-size: 25px; color: #FDF3E0; margin: 0; text-align: center; animation: zoo-up 0.9s var(--ease) both; }
+.zoo .zoo-looking .zoo-quiet { color: #CFE0D8 !important; }
+
+/* You choose */
+.zoo-who { position: relative; padding-top: calc(76px + env(safe-area-inset-top, 0px)); animation: bhumi-crossfade 0.4s both; }
+.zoo-who h1 { font-size: 30px; line-height: 1.15; text-align: center; }
+.zoo-thumb { display: block; width: 132px; height: 132px; object-fit: cover; border-radius: 50%; margin: 0 auto 18px; }
+.zoo-who input { margin-top: 24px !important; }
+.zoo-who ul { list-style: none; margin: 14px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.zoo-who li button { width: 100%; height: 100%; min-height: 60px; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.25; padding: 10px 14px; border: 0; border-radius: 16px; background: #fff; box-shadow: var(--shadow-card); }
+.zoo-who .zoo-seed { width: 18px; height: 18px; }
+
+/* The introduction */
+.zoo-face { position: relative; height: min(64vh, 560px); overflow: hidden; border-radius: 0 0 50% 50% / 0 0 42px 42px; background: var(--c); }
+.zoo-face > img { width: 100%; height: 100%; object-fit: cover; animation: zoo-arrive 2.4s var(--ease) both; }
+.zoo-face::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgba(20, 16, 10, 0.82)); }
+.zoo-face.bare { height: 340px; }
+.zoo-face.bare::after { display: none; }
+.zoo-face > div { position: absolute; z-index: 2; left: 24px; right: 24px; bottom: 34px; color: #fff; text-align: center; animation: zoo-up 1.1s 0.5s var(--ease) both; }
+.zoo-face i { display: block; margin-top: 7px; font-family: var(--font-display); font-size: 16px; }
+.zoo-says { text-align: center; padding: 30px 0 34px; }
+.zoo-says p { font-size: 16.5px; line-height: 1.55; color: var(--ink-soft); margin: 0 auto 18px; max-width: 460px; }
+.zoo-says blockquote { margin: 0 auto; max-width: 480px; font-size: clamp(24px, 7vw, 30px); line-height: 1.26; }
+.zoo-form { position: relative; overflow: hidden; background: var(--c); color: #fff; text-align: center; padding: 54px 26px 58px; }
+.zoo-form > p, .zoo-form > h2 { position: relative; }
+.deva { font-size: 21px; line-height: 1.6; margin: 0; }
+.zoo-form .roman { font-size: 15px; font-style: italic; margin: 8px 0 24px; }
+.zoo-form h2 { font-size: clamp(27px, 8vw, 36px); line-height: 1.14; margin: 0 auto 18px; max-width: 480px; }
+.zoo-form .teach { font-size: 17px; line-height: 1.55; margin: 0 auto; max-width: 440px; }
+.zoo-mandala { position: absolute; left: 50%; top: 50%; width: 620px; height: 620px; margin: -310px 0 0 -310px; }
+.zoo-mandala path, .zoo-mandala circle { fill: rgba(255, 255, 255, 0.05); stroke: rgba(255, 255, 255, 0.17); stroke-width: 0.5; }
+.zoo-mandala g { animation: zoo-spin 90s linear infinite; }
+.zoo-mandala g.back { animation-direction: reverse; animation-duration: 70s; }
+
+.zoo-still { text-align: center; margin-top: 46px; }
+.zoo-still p { font-size: 17px; line-height: 1.5; color: var(--ink-soft); margin: 0 auto 18px; max-width: 400px; }
+.zoo-still .zoo-breath { position: relative; width: 148px; height: 148px; margin: 0 auto 22px; display: grid; place-items: center; }
+.zoo-still .zoo-breath i { position: absolute; inset: 0; border-radius: 50%; background: var(--c); opacity: 0.16; animation: zoo-inhale 8s ease-in-out infinite; }
+.zoo-still .zoo-breath i + i { inset: 24%; opacity: 0.9; }
+.zoo-still .zoo-breath span { position: relative; color: #fff; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.zoo-still form { max-width: 380px; margin: 0 auto; }
+.zoo-still form .zoo-chip { margin-top: 12px; }
+
+.zoo-vine { list-style: none; margin: 20px 0 0; padding: 0; }
+.zoo-vine li { position: relative; padding: 0 0 30px 44px; font-size: 16.5px; line-height: 1.5; }
+.zoo-vine li:last-child { padding-bottom: 0; }
+.zoo-vine b { display: block; font-size: 15px; color: var(--c); margin-bottom: 2px; }
+.zoo-vine li::before { content: ""; position: absolute; left: 12px; top: 10px; bottom: -10px; width: 3px; border-radius: 3px; background: var(--moss); transform: scaleY(0); transform-origin: top; transition: transform 1.3s 0.25s var(--ease); }
+.zoo-vine li:last-child::before { display: none; }
+.zoo-vine li::after { content: ""; position: absolute; left: 2px; top: 1px; width: 23px; height: 23px; border-radius: 50% 50% 50% 8%; background: var(--c); transform: rotate(-45deg) scale(0); transition: transform 0.9s var(--ease); }
+.zoo-vine li.in::before { transform: scaleY(1); }
+.zoo-vine li.in::after { transform: rotate(-45deg) scale(1); }
+
+.zoo-flower { position: relative; width: 290px; height: 290px; margin: 6px auto 4px; }
+.zoo-flower button { position: absolute; left: 50%; top: 50%; width: 92px; height: 126px; margin: -138px 0 0 -46px; border: 0; padding: 0; border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%; color: #fff; background: var(--e); transform-origin: 50% 138px; transform: rotate(var(--a)) scale(0); transition: transform 1s var(--d) var(--ease), opacity 0.3s; opacity: 0.72; }
+.zoo-flower.in button { transform: rotate(var(--a)) scale(0.94); }
+.zoo-flower.in button[aria-pressed="true"] { transform: rotate(var(--a)) scale(1.06); opacity: 1; transition-delay: 0s; transition-duration: 0.45s; }
+.zoo-flower button span { display: block; transform: translateY(-12px) rotate(calc(var(--a) * -1)); font-size: 15px; font-weight: 600; }
+.zoo-flower > i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F3D6A8, #E5A15B 60%, #C97A38); animation: zoo-breathe 5s ease-in-out infinite; }
+.zoo-element { text-align: center; font-size: 18px; line-height: 1.45; min-height: 84px; margin: 0 auto 8px; max-width: 400px; animation: zoo-up 0.6s var(--ease) both; }
+.zoo-element b { display: block; color: var(--e); font-size: 15px; margin-bottom: 3px; }
+
+.zoo-kin > div { display: flex; justify-content: space-between; gap: 20px; max-width: 320px; margin: 0 auto; font-size: 16px; }
+.zoo-kin > div b { width: 104px; text-align: center; align-self: end; line-height: 1.2; }
+.zoo-threads { display: block; width: 100%; max-width: 320px; margin: 0 auto; overflow: visible; }
+.zoo-threads path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.zoo-kin.in .zoo-threads path { animation: zoo-draw 2.4s 0.3s var(--ease) both; }
+.zoo-threads circle { transform-box: fill-box; transform-origin: center; transform: scale(0); }
+.zoo-kin.in .end { animation: zoo-bloom 0.9s 2.2s var(--ease) both; }
+.zoo-kin.in .halo { animation: zoo-ripple 4s 2.8s ease-out infinite; }
+.zoo-kin p { text-align: center; font-size: 18px; line-height: 1.45; margin: 12px 0 0; }
+.zoo-text { text-align: center; margin: 54px 0 0; padding: 34px 22px; border-radius: 26px; background: #F8DDB6; }
+.zoo-text .meaning { font-size: 23px; line-height: 1.32; margin: 12px 0 0; }
+.zoo-text .zoo-small { margin-top: 14px; color: #5B4630; }
+
+.zoo-rise { opacity: 0; translate: 0 18px; transition: opacity 1s var(--ease), translate 1s var(--ease); }
+.zoo-rise.in { opacity: 1; translate: 0 0; }
+
+@keyframes zoo-breathe { 50% { scale: 1.045; } }
+@keyframes zoo-inhale { 0%, 100% { scale: 0.8; } 50% { scale: 1.12; } }
+@keyframes zoo-ripple { from { transform: scale(1); opacity: 0.55; } to { transform: scale(2.5); opacity: 0; } }
+@keyframes zoo-sunrise { from { transform: translateY(130px); } to { transform: none; } }
+@keyframes zoo-sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
+@keyframes zoo-waddle { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) translateY(-1px); } }
+@keyframes zoo-flip { 0%, 100% { transform: rotate(4deg); } 50% { transform: rotate(-12deg); } }
+@keyframes zoo-parade { from { transform: translateX(-210px); } to { transform: translateX(min(100vw, 680px)); } }
+@keyframes zoo-fly { from { transform: translate(-100px, 0); } to { transform: translate(min(100vw, 680px), -60px); } }
+@keyframes zoo-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes zoo-root { 0% { stroke-dashoffset: 1; opacity: 0; } 45%, 75% { stroke-dashoffset: 0; opacity: 0.85; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes zoo-spin { to { transform: rotate(360deg); } }
+@keyframes zoo-bloom { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes zoo-up { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+@keyframes zoo-arrive { from { transform: scale(1.18); filter: brightness(1.5) saturate(0.5); } to { transform: none; filter: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .zoo-parade { left: 24%; }
+  .zoo-parade, .zoo-birds, .zoo-penguin, .zoo-flipper { animation: none; }
+  .zoo-birds { left: 12%; }
+  .zoo-roots path { animation: none; stroke-dashoffset: 0; }
+}

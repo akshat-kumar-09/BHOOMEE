@@ -10,6 +10,7 @@ The body is **Bhumi**. The voice is **Jane** — the voice of the earth, transla
 
 - **Onboarding** — five tap-only calibration questions (Time, Life, Reach, Comfort, Connections).
 - **Local** — your city (default Glasgow), its 333 score, Jane's briefing, three calibrated "Start here" tasks, the locked ladder above you, and all active pipelines.
+- **The zoo** — photograph an animal at Edinburgh Zoo and Mother Bhoomee introduces you: which of her 21 forms (Devi Mahatmya) it shows, how evolution made it, and how long ago you were family. Opens from Home or at `#zoo`. 22 animals are written in, so it works without signal.
 - **Global** — 33 cities ranked by need (lowest score first), Mumbai at the top, Oslo at the bottom.
 - **Playground** — co-design a real pipeline with Jane. She sharpens your idea with questions and emits structured `[STEP]` blocks that fill a live draft card. Save it privately, share it with your city, or propose it to Bhumi.
 - **Do it with Jane** — every action step has a coach button that opens a focused, real-time conversation to walk you through actually doing it.

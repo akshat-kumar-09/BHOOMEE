@@ -48,7 +48,8 @@ function getClient() {
 
 export const janeIsLive = () => Boolean(API_KEY) || PROXY;
 
-async function complete({ system, messages, maxTokens = MAX_TOKENS }) {
+// Also used by the zoo mission (lib/zoo.js).
+export async function complete({ system, messages, maxTokens = MAX_TOKENS }) {
   const anthropic = getClient();
   if (anthropic) {
     const res = await anthropic.messages.create({ model: MODEL, max_tokens: maxTokens, system, messages: lean(messages), output_config: { effort: EFFORT } });
